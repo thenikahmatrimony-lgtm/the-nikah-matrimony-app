@@ -10,6 +10,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 const LOGIN_EMAIL = 'thenikahmatrimony@gmail.com';
 let realtimeChannel = null;
 let syncing = false;
+let syncAgain = false;
 
 const localRecords = () => JSON.parse(localStorage.getItem('tnm_records') || '[]');
 const deletedIds = () => JSON.parse(localStorage.getItem('tnm_deleted_ids') || '[]');
@@ -121,7 +122,7 @@ export async function logout() {
   if (error) throw error;
 }
 export async function syncNow() {
-  if (syncing) return;
+  if (syncing) { syncAgain = true; return; }
   syncing = true;
   try {
     const session = await getSession();
@@ -178,12 +179,23 @@ export async function syncNow() {
     }
     for (const id of tombstoneMap.keys()) merged.delete(id);
     saveDeletedIds([]);
-    const output = [...merged.values()];
+    // Preserve edits made locally while this sync was in flight (for example, Posted status).
+    const outputMap = new Map([...merged.values()].map(record => [profileKey(record), record]));
+    for (const latest of localRecords()) {
+      const id = profileKey(latest);
+      const synced = outputMap.get(id);
+      if (!synced || Number(latest.updatedAt || 0) > Number(synced.updatedAt || 0)) outputMap.set(id, latest);
+    }
+    const output = [...outputMap.values()];
     if (window.TNMApplyCloudRecords) window.TNMApplyCloudRecords(output);
     else localStorage.setItem('tnm_records', JSON.stringify(output));
     return output.length;
   } finally {
     syncing = false;
+    if (syncAgain) {
+      syncAgain = false;
+      Promise.resolve().then(() => syncNow()).catch(error => console.warn('TNM queued sync failed:', error.message));
+    }
   }
 }
 export function startRealtime() {
