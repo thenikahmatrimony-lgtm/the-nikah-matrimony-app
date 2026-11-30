@@ -140,7 +140,18 @@ export async function syncNow() {
     const merged = new Map();
 
     for (const [id, record] of localMap) {
-      if (tombstoneMap.has(id)) continue;
+      const tombstone = tombstoneMap.get(id);
+      const localTime = Number(record.updatedAt || 0);
+      const deletedTime = tombstone ? (Date.parse(tombstone.deleted_at || '') || 0) : 0;
+      // A delete from an older profile must not erase a newly saved profile
+      // that intentionally reuses the same short Profile ID.
+      if (tombstone && deletedTime >= localTime) continue;
+      if (tombstone && localTime > deletedTime) {
+        const { error: clearTombstoneError } = await supabase
+          .from('tnm_deleted_profiles').delete().eq('profile_id', id);
+        if (clearTombstoneError) throw clearTombstoneError;
+        tombstoneMap.delete(id);
+      }
       const remote = remoteMap.get(id);
       const localTime = Number(record.updatedAt || 0);
       const remoteTime = remote ? Number(remote.data?.updatedAt || new Date(remote.updated_at).getTime() || 0) : 0;
