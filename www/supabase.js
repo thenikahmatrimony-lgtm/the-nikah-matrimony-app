@@ -153,7 +153,6 @@ export async function syncNow() {
         tombstoneMap.delete(id);
       }
       const remote = remoteMap.get(id);
-      const localTime = Number(record.updatedAt || 0);
       const remoteTime = remote ? Number(remote.data?.updatedAt || new Date(remote.updated_at).getTime() || 0) : 0;
       if (!remote || localTime >= remoteTime) {
         const prepared = await dataForCloud(record);
