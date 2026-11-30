@@ -15,7 +15,10 @@ let syncAgain = false;
 const localRecords = () => JSON.parse(localStorage.getItem('tnm_records') || '[]');
 const deletedIds = () => JSON.parse(localStorage.getItem('tnm_deleted_ids') || '[]');
 const saveDeletedIds = ids => localStorage.setItem('tnm_deleted_ids', JSON.stringify([...new Set(ids)]));
-const profileKey = r => String(r.shortId || r.id);
+const legacyUid = r => 'legacy-' + encodeURIComponent(String(r.shortId || r.id || 'unknown')) + '-' + String(r.id ?? 'unknown');
+const ensureUid = r => ({ ...r, recordUid: r.recordUid || legacyUid(r) });
+const profileKey = r => String(r.recordUid || legacyUid(r));
+const isUid = id => /^(tnm-|legacy-)/.test(String(id || ''));
 const dataUrlParts = value => {
   const match = /^data:(image\/[\w.+-]+);base64,(.+)$/s.exec(value || '');
   if (!match) throw new Error('A saved profile photo has an unsupported format.');
@@ -32,21 +35,13 @@ async function uploadPhoto(profileId, photo, index) {
     contentType, upsert: true, cacheControl: '3600'
   });
   if (error) throw error;
-  const { data, error: urlError } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60 * 24 * 30);
-  if (urlError) throw urlError;
-  return { __tnmStoragePath: path, signedUrl: data.signedUrl };
-}
-
-async function hydratePhoto(photo) {
-  if (!photo || typeof photo !== 'object' || !photo.__tnmStoragePath) return photo;
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(photo.__tnmStoragePath, 60 * 60 * 24 * 30);
-  if (error) throw error;
-  return photo.__tnmStoragePath;
+  return { __tnmStoragePath: path };
 }
 async function dataForCloud(record) {
+  const safe = ensureUid(record);
   const photos = [];
-  for (let i = 0; i < (record.photos || []).length; i++) photos.push(await uploadPhoto(profileKey(record), record.photos[i], i));
-  return { ...record, photos };
+  for (let i = 0; i < (safe.photos || []).length; i++) photos.push(await uploadPhoto(profileKey(safe), safe.photos[i], i));
+  return { ...safe, photos };
 }
 async function dataForDevice(record) {
   const photos = [];
@@ -127,64 +122,93 @@ export async function syncNow() {
   try {
     const session = await getSession();
     if (!session) throw new Error('Please login first.');
-    const local = localRecords();
-    const deleted = deletedIds();
+
+    const local = localRecords().map(ensureUid);
+    const deleted = deletedIds().filter(isUid);
     const [{ data: remoteRows, error: fetchError }, { data: tombstoneRows, error: tombstoneError }] = await Promise.all([
       supabase.from('tnm_profiles').select('profile_id,data,updated_at'),
       supabase.from('tnm_deleted_profiles').select('profile_id,deleted_at')
     ]);
     if (fetchError) throw fetchError;
     if (tombstoneError) throw tombstoneError;
-    const remoteMap = new Map((remoteRows || []).map(row => [row.profile_id, row]));
-    const tombstoneMap = new Map((tombstoneRows || []).map(row => [row.profile_id, row]));
+
+    // Migrate legacy rows away from visible Profile IDs. Old tombstones are
+    // intentionally ignored because a short ID may belong to multiple records.
+    const remoteMap = new Map();
+    for (const row of (remoteRows || [])) {
+      const record = ensureUid(row.data || { id: row.profile_id, shortId: row.profile_id, photos: [] });
+      const uid = profileKey(record);
+      const normalized = { ...row, profile_id: uid, data: record };
+      const existing = remoteMap.get(uid);
+      const existingTime = existing ? Number(existing.data?.updatedAt || new Date(existing.updated_at).getTime() || 0) : 0;
+      const thisTime = Number(record.updatedAt || new Date(row.updated_at).getTime() || 0);
+      if (!existing || thisTime >= existingTime) remoteMap.set(uid, normalized);
+
+      if (row.profile_id !== uid) {
+        const prepared = await dataForCloud(record);
+        const { error: migrationError } = await supabase.from('tnm_profiles').upsert({
+          profile_id: uid, data: prepared, updated_at: row.updated_at || new Date().toISOString()
+        }, { onConflict: 'profile_id' });
+        if (migrationError) throw migrationError;
+        const { error: removeLegacyError } = await supabase.from('tnm_profiles').delete().eq('profile_id', row.profile_id);
+        if (removeLegacyError) throw removeLegacyError;
+      }
+    }
+
+    const tombstoneMap = new Map((tombstoneRows || [])
+      .filter(row => isUid(row.profile_id))
+      .map(row => [row.profile_id, row]));
     const localMap = new Map(local.map(record => [profileKey(record), record]));
     const merged = new Map();
 
-    for (const [id, record] of localMap) {
-      const tombstone = tombstoneMap.get(id);
+    for (const [uid, record] of localMap) {
+      const tombstone = tombstoneMap.get(uid);
       const localTime = Number(record.updatedAt || 0);
       const deletedTime = tombstone ? (Date.parse(tombstone.deleted_at || '') || 0) : 0;
-      // A delete from an older profile must not erase a newly saved profile
-      // that intentionally reuses the same short Profile ID.
       if (tombstone && deletedTime >= localTime) continue;
       if (tombstone && localTime > deletedTime) {
-        const { error: clearTombstoneError } = await supabase
-          .from('tnm_deleted_profiles').delete().eq('profile_id', id);
-        if (clearTombstoneError) throw clearTombstoneError;
-        tombstoneMap.delete(id);
+        const { error } = await supabase.from('tnm_deleted_profiles').delete().eq('profile_id', uid);
+        if (error) throw error;
+        tombstoneMap.delete(uid);
       }
-      const remote = remoteMap.get(id);
+
+      const remote = remoteMap.get(uid);
       const remoteTime = remote ? Number(remote.data?.updatedAt || new Date(remote.updated_at).getTime() || 0) : 0;
       if (!remote || localTime >= remoteTime) {
         const prepared = await dataForCloud(record);
         const { error } = await supabase.from('tnm_profiles').upsert({
-          profile_id: id, data: prepared, updated_at: new Date(Math.max(Date.now(), localTime)).toISOString()
+          profile_id: uid, data: prepared, updated_at: new Date(Math.max(Date.now(), localTime)).toISOString()
         }, { onConflict: 'profile_id' });
         if (error) throw error;
-        merged.set(id, record);
+        merged.set(uid, record);
       } else {
-        merged.set(id, await dataForDevice(remote.data));
+        merged.set(uid, await dataForDevice(remote.data));
       }
     }
-    for (const [id, remote] of remoteMap) {
-      if (!localMap.has(id)) merged.set(id, await dataForDevice(remote.data));
+
+    for (const [uid, remote] of remoteMap) {
+      if (!localMap.has(uid)) merged.set(uid, await dataForDevice(remote.data));
     }
-    for (const id of deleted) {
-      const { error: tombstoneWriteError } = await supabase.from('tnm_deleted_profiles').upsert({ profile_id: id }, { onConflict: 'profile_id' });
-      if (tombstoneWriteError) throw tombstoneWriteError;
-      const { error } = await supabase.from('tnm_profiles').delete().eq('profile_id', id);
+
+    for (const uid of deleted) {
+      const { error: tombstoneError } = await supabase.from('tnm_deleted_profiles').upsert({
+        profile_id: uid, deleted_at: new Date().toISOString()
+      }, { onConflict: 'profile_id' });
+      if (tombstoneError) throw tombstoneError;
+      const { error } = await supabase.from('tnm_profiles').delete().eq('profile_id', uid);
       if (error) throw error;
-      tombstoneMap.set(id, { profile_id: id });
-      merged.delete(id);
+      tombstoneMap.set(uid, { profile_id: uid });
+      merged.delete(uid);
     }
-    for (const id of tombstoneMap.keys()) merged.delete(id);
+    for (const uid of tombstoneMap.keys()) merged.delete(uid);
+
     saveDeletedIds([]);
-    // Preserve edits made locally while this sync was in flight (for example, Posted status).
     const outputMap = new Map([...merged.values()].map(record => [profileKey(record), record]));
-    for (const latest of localRecords()) {
-      const id = profileKey(latest);
-      const synced = outputMap.get(id);
-      if (!synced || Number(latest.updatedAt || 0) > Number(synced.updatedAt || 0)) outputMap.set(id, latest);
+    for (const latestRaw of localRecords()) {
+      const latest = ensureUid(latestRaw);
+      const uid = profileKey(latest);
+      const synced = outputMap.get(uid);
+      if (!synced || Number(latest.updatedAt || 0) > Number(synced.updatedAt || 0)) outputMap.set(uid, latest);
     }
     const output = [...outputMap.values()];
     if (window.TNMApplyCloudRecords) window.TNMApplyCloudRecords(output);
