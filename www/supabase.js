@@ -15,7 +15,7 @@ let syncAgain = false;
 const localRecords = () => JSON.parse(localStorage.getItem('tnm_records') || '[]');
 const deletedIds = () => JSON.parse(localStorage.getItem('tnm_deleted_ids') || '[]');
 const saveDeletedIds = ids => localStorage.setItem('tnm_deleted_ids', JSON.stringify([...new Set(ids)]));
-const legacyUid = r => 'legacy-' + encodeURIComponent(String(r.shortId || r.id || 'unknown')) + '-' + String(r.id ?? 'unknown');
+const legacyUid = r => { const v = String(r.bio || '') + '|' + String(r.registeredMobile || '') + '|' + String(r.join || '') + '|' + String(r.pkg || ''); let h = 2166136261; for (let i = 0; i < v.length; i++) h = Math.imul(h ^ v.charCodeAt(i), 16777619); return 'legacy-' + encodeURIComponent(String(r.shortId || r.id || 'unknown')) + '-' + String(r.id ?? 'unknown') + '-' + (h >>> 0).toString(36); };
 const ensureUid = r => ({ ...r, recordUid: r.recordUid || legacyUid(r) });
 const profileKey = r => String(r.recordUid || legacyUid(r));
 const isUid = id => /^(tnm-|legacy-)/.test(String(id || ''));
