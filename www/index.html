@@ -55,6 +55,7 @@ function fileToData(f){return new Promise((res,rej)=>{let rd=new FileReader();rd
 })();
 
 <script>
+/* Password visibility controls for login and password update forms. */
 (function(){
   ['loginPass','newPassword','confirmPassword'].forEach(function(id){
     var field=document.getElementById(id);
