@@ -53,4 +53,31 @@ function fileToData(f){return new Promise((res,rej)=>{let rd=new FileReader();rd
  try{await TNMSupabase.ready();const session=await TNMSupabase.getSession();if(session){setLocked(false);await TNMSupabase.syncNow()}else setLocked(true)}catch(e){setLocked(true);report(e.message||'Supabase setup required.')}
  TNMSupabase.startRealtime();
 })();
+
+<script>
+(function(){
+  ['loginPass','newPassword','confirmPassword'].forEach(function(id){
+    var field=document.getElementById(id);
+    if(!field || field.dataset.visibilityToggle==='1') return;
+    field.dataset.visibilityToggle='1';
+    var wrap=document.createElement('div');
+    wrap.style.cssText='position:relative;width:100%;';
+    field.parentNode.insertBefore(wrap,field);
+    wrap.appendChild(field);
+    field.style.paddingRight='52px';
+    var toggle=document.createElement('button');
+    toggle.type='button';
+    toggle.textContent='Show';
+    toggle.setAttribute('aria-label','Show password');
+    toggle.style.cssText='position:absolute;right:6px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:6px 9px;background:#e4ebe6;color:#123b2e;border-radius:7px;font-size:12px;';
+    toggle.addEventListener('click',function(){
+      var visible=field.type==='password';
+      field.type=visible?'text':'password';
+      toggle.textContent=visible?'Hide':'Show';
+      toggle.setAttribute('aria-label',visible?'Hide password':'Show password');
+    });
+    wrap.appendChild(toggle);
+  });
+})();
+</script>
 </script></body></html>
