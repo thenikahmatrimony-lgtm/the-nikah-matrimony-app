@@ -57,7 +57,7 @@ jobs:
           p = Path('www/index.html')
           s = p.read_text()
           helper = "function renewalMessageStatus(r){if(!r.renewalMessageSentAt)return 'Renewal message: Not sent';let d=new Date(r.renewalMessageSentAt),days=Math.max(0,Math.floor((Date.now()-d.getTime())/86400000));return 'Message Sent: '+formatDateIN(r.renewalMessageSentAt)+' • '+(days===0?'Today':days+' days ago')}"
-          anchor = "function isRenewalDue(r){return r.status!=='Rishta Fixed'&&['50','100','300'].includes(packageKey(r))&&isShareExpired(r)}"
+          anchor = "function isRenewalRecord(r){return renewalEligible(r)}"
           if 'function renewalMessageStatus(r)' not in s:
               if s.count(anchor) != 1: raise SystemExit('Could not locate renewal eligibility helper')
               s = s.replace(anchor, anchor + helper, 1)
