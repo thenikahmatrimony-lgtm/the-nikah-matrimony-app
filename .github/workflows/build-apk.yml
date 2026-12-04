@@ -159,6 +159,52 @@ jobs:
           p.write_text(s)
           print('Permanent delete, Pending/Shared Saved Profiles, dashboard totals and separate Fixed list patched.')
           PY
+      - name: Configure Pending, Shared, Free and Rishta Fixed lists
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('www/index.html')
+          s=p.read_text()
+
+          # Saved Profiles: no package choices; new/unshared records stay Pending.
+          pattern=r'<label>[^<]*(?:PACKAGE|PACKAGE FILTER)[^<]*</label>\\s*<select id="savedPackageSelect">.*?</select>'
+          s,n=re.subn(pattern,'<label>PROFILE STATUS</label><select id="savedPackageSelect"><option value="">Select Status</option><option value="pending">PENDING</option><option value="shared">SHARED</option><option value="fixed">RISHTA FIXED</option><option value="renewal">RENEWAL</option></select>',s,count=1,flags=re.I|re.S)
+          if n==0:
+              pattern=r'<select id="savedPackageSelect">.*?</select>'
+              s,n=re.subn(pattern,'<select id="savedPackageSelect"><option value="">Select Status</option><option value="pending">PENDING</option><option value="shared">SHARED</option><option value="fixed">RISHTA FIXED</option><option value="renewal">RENEWAL</option></select>',s,count=1,flags=re.S)
+          if n!=1: raise SystemExit('Saved Profiles status dropdown not found uniquely')
+
+          old=re.search(r'let savedSource=savedPackageFilter=.*?;let packageRows=.*?;',s)
+          if old:
+              new="let savedSource=savedPackageFilter==='renewal'?allMatching.filter(renewalEligible):allMatching;let packageRows=savedPackageFilter==='pending'?savedSource.filter(r=>!r.lastPostedDate&&r.status!=='Posted'&&r.status!=='Rishta Fixed'):savedPackageFilter==='shared'?savedSource.filter(r=>(!!r.lastPostedDate||r.status==='Posted')&&r.status!=='Rishta Fixed'):savedPackageFilter==='fixed'?savedSource.filter(r=>r.status==='Rishta Fixed'):savedPackageFilter==='renewal'?savedSource:[];"
+              s=s[:old.start()]+new+s[old.end():]
+          else:
+              raise SystemExit('Saved Profiles package filtering expression not found')
+
+          # Replace package tiles on Dashboard with simple totals and separate FREE Pending/Shared lists.
+          start=s.find("$('packageDashboard').innerHTML=")
+          if start<0: raise SystemExit('Dashboard package area not found')
+          end=s.find("$('price50').value=",start)
+          if end<0: raise SystemExit('Dashboard render boundary not found')
+          dashboard="""const activeRecords=records.filter(r=>r.status!=='Rishta Fixed'&&!renewalEligible(r));const freeRecords=activeRecords.filter(r=>packageKey(r)==='free');const freePending=freeRecords.filter(r=>!r.lastPostedDate&&r.status!=='Posted');const freeShared=freeRecords.filter(r=>!!r.lastPostedDate||r.status==='Posted');const listFree=(arr)=>arr.map(r=>'<div class="profile"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+' <button class="secondary" onclick="openSavedProfile(this.dataset.id)" data-id="'+esc(String(r.id))+'">Open</button></div>').join('')||'<small>No profiles</small>';$('packageDashboard').innerHTML='<div class="row"><div class="panel"><b>Total Profiles</b><h2>'+activeRecords.length+'</h2></div><div class="panel"><b>Shared Profiles</b><h2>'+activeRecords.filter(r=>!!r.lastPostedDate||r.status==='Posted').length+'</h2></div><div class="panel"><b>Pending Profiles</b><h2>'+activeRecords.filter(r=>!r.lastPostedDate&&r.status!=='Posted').length+'</h2></div></div><div class="panel"><h3>FREE — PENDING ('+freePending.length+')</h3>'+listFree(freePending)+'</div><div class="panel"><h3>FREE — SHARED ('+freeShared.length+')</h3>'+listFree(freeShared)+'</div>';"""
+          s=s[:start]+dashboard+s[end:]
+
+          # A dedicated Rishta Fixed dropdown; Renewal remains its own existing section.
+          if 'id="fixedDashboardSelect"' not in s:
+              needle='<div id="renewalDashboard"></div></div>'
+              if s.count(needle)==1:
+                  s=s.replace(needle,'<div class="panel"><h2>Rishta Fixed</h2><select id="fixedDashboardSelect" onchange="if(this.value)openSavedProfile(this.value)"><option value="">Select Rishta Fixed Profile</option></select></div><div id="renewalDashboard"></div></div>',1)
+              else:
+                  raise SystemExit('Renewal dashboard insertion point not found uniquely')
+          needle="let renewalRows=records.filter(isRenewalDue).sort("
+          if s.count(needle)!=1: raise SystemExit('Renewal renderer not found uniquely')
+          fixed_render="""let fixedRows=records.filter(r=>r.status==='Rishta Fixed');$('fixedDashboardSelect').innerHTML='<option value="">Select Rishta Fixed Profile ('+fixedRows.length+')</option>'+fixedRows.map(r=>'<option value="'+esc(String(r.id))+'">'+esc(r.shortId||r.id)+' — '+esc(extractName(r.bio)||'Name not found')+'</option>').join('');"""
+          if 'let fixedRows=records.filter(r=>r.status===\'Rishta Fixed\')' not in s:
+              s=s.replace(needle,fixed_render+needle,1)
+          p.write_text(s)
+          print('Dashboard package tiles removed; Free Pending/Shared lists, Saved Pending/Shared and Fixed dropdown configured.')
+          PY
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
