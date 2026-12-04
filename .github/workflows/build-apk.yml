@@ -50,6 +50,43 @@ jobs:
           p.write_text(s)
           print('Expired profiles now appear only in Renewal List and Saved Profiles > Renewal.')
           PY
+      - name: Add renewal message sent tracking and resend age
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('www/index.html')
+          s = p.read_text()
+          helper = "function renewalMessageStatus(r){if(!r.renewalMessageSentAt)return 'Renewal message: Not sent';let d=new Date(r.renewalMessageSentAt),days=Math.max(0,Math.floor((Date.now()-d.getTime())/86400000));return 'Message Sent: '+formatDateIN(r.renewalMessageSentAt)+' • '+(days===0?'Today':days+' days ago')}"
+          if 'function renewalMessageStatus(r)' not in s:
+              s, n = re.subn(r"(function renewalEligible\\(r\\)\\{[^}]+\\})", lambda m: m.group(1)+helper, s, count=1)
+              if n != 1: raise SystemExit('Could not add renewal message age helper')
+          # Show the last send date and elapsed days in every renewal card.
+          target = "' • Expiry: '+esc(formatDateIN(r.expiry||r.lastPostedDate))+'</div>"
+          replacement = target + "'<div class=\\"meta\\">'+esc(renewalMessageStatus(r))+'</div>"
+          if target in s:
+              s = s.replace(target, replacement, 1)
+          elif 'renewalMessageStatus(r)' not in s:
+              raise SystemExit('Could not find renewal card expiry row')
+          # Change the action label after the first confirmed send.
+          s, n = re.subn(r">WhatsApp Renewal Message</button>", r">{r.renewalMessageSentAt?'Send Again':'WhatsApp Renewal Message'}</button>", s, count=1)
+          if n == 0 and 'Send Again' not in s: raise SystemExit('Could not update renewal resend button')
+          # A WhatsApp launch is not proof of sending. Ask the admin to confirm after returning.
+          s = s.replace("if(choice===null)return;", "if(choice===null)return false;")
+          s = s.replace("if(digits.length<10){alert('Valid WhatsApp mobile number enter karein.');return}", "if(digits.length<10){alert('Valid WhatsApp mobile number enter karein.');return false}")
+          s, n = re.subn(r"(window\\.open\\('https://wa\\.me/''?\+digits\+'\?text='\+encodeURIComponent\(msg\),'_blank'\))", r"\\1;return true", s, count=1)
+          if n != 1:
+              # Source formatting in this app is a compact one-line function.
+              needle = "window.open('https://wa.me/'+digits+'?text='+encodeURIComponent(msg),'_blank')};window.sendRenewalMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeRenewalMessage(r),true)}"
+              repl = "window.open('https://wa.me/'+digits+'?text='+encodeURIComponent(msg),'_blank');return true};window.sendRenewalMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r&&sendTnmWhatsApp(r,makeRenewalMessage(r),true)&&confirm('Kya aapne WhatsApp par renewal message send kar diya?')){r.renewalMessageSentAt=new Date().toISOString();saveStore()}}"
+              if needle not in s: raise SystemExit('Could not wire confirmed WhatsApp send tracking')
+              s = s.replace(needle, repl, 1)
+          else:
+              s = s.replace("window.sendRenewalMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeRenewalMessage(r),true)}",
+                            "window.sendRenewalMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r&&sendTnmWhatsApp(r,makeRenewalMessage(r),true)&&confirm('Kya aapne WhatsApp par renewal message send kar diya?')){r.renewalMessageSentAt=new Date().toISOString();saveStore()}}", 1)
+          p.write_text(s)
+          print('Renewal message tracking, Send Again, and elapsed-day display added.')
+          PY
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
