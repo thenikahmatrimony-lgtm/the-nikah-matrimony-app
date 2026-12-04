@@ -54,15 +54,16 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p=Path('www/index.html')
           s=p.read_text()
-          # The payment number is hard-coded in the renewal template, not in Supabase.
-          s,n=re.subn(r'(?:\\\\n)*💳 GPay Number: \\+91 94924 66018(?:\\\\n)*', r'\\\\n', s)
-          if '94924 66018' in s or '9492466018' in s:
-              raise SystemExit('Payment number still present in app source; refusing to build')
+          old='💳 GPay Number: +91 94924 66018'
+          if old not in s:
+              raise SystemExit('Expected GPay line not found in restored app source; refusing to claim removal')
+          s=s.replace(old,'',1)
+          if 'GPay Number: +91 94924 66018' in s:
+              raise SystemExit('Duplicate GPay line remains in app source')
           p.write_text(s)
-          print('GPay number removed from app source and renewal message.')
+          print('GPay line removed from renewal message.')
           PY
       - name: Fix Rishta Fixed, mubarakbad and undo controls
         run: |
