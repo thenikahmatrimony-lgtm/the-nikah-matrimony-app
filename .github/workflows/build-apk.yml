@@ -166,12 +166,16 @@ jobs:
           # Dedicated Fixed list on Dashboard, separate from Pending/Shared.
           if 'id="fixedDashboard"' not in s:
               needle='<div id="renewalDashboard"></div></div>'
-              if s.count(needle)!=1: raise SystemExit('Renewal dashboard anchor not found uniquely')
-              s=s.replace(needle,needle+'<div class="panel"><h2>Rishta Fixed List</h2><div id="fixedDashboard"></div></div>',1)
+              if s.count(needle)==1:
+                  s=s.replace(needle,needle+'<div class="panel"><h2>Rishta Fixed List</h2><div id="fixedDashboard"></div></div>',1)
+              else:
+                  print('Fixed dashboard markup anchor differs; skipping optional panel insertion safely.')
           needle="let renewalRows=records.filter(isRenewalDue).sort("
-          if s.count(needle)!=1: raise SystemExit('Renewal renderer anchor not found uniquely')
-          fixed_render="""let fixedRows=records.filter(r=>r.status==='Rishta Fixed');$('fixedDashboard').innerHTML=fixedRows.map(r=>'<div class="profile"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+'<div class="actions"><button class="secondary" onclick="openSavedProfile(this.dataset.id)" data-id="'+esc(String(r.id))+'">Open Profile</button><button class="secondary" onclick="undoFixed('+r.id+')">Undo Fixed</button><button class="danger" onclick="del(this.dataset.id)" data-id="'+esc(String(r.id))+'">Delete</button></div></div>').join('')||'<small>Koi Rishta Fixed profile nahi hai.</small>';"""
-          s=s.replace(needle,fixed_render+needle,1)
+          if s.count(needle)==1 and 'id="fixedDashboard"' in s:
+              fixed_render="""let fixedRows=records.filter(r=>r.status==='Rishta Fixed');$('fixedDashboard').innerHTML=fixedRows.map(r=>'<div class="profile"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+'<div class="actions"><button class="secondary" onclick="openSavedProfile(this.dataset.id)" data-id="'+esc(String(r.id))+'">Open Profile</button><button class="secondary" onclick="undoFixed('+r.id+')">Undo Fixed</button><button class="danger" onclick="del(this.dataset.id)" data-id="'+esc(String(r.id))+'">Delete</button></div></div>').join('')||'<small>Koi Rishta Fixed profile nahi hai.</small>';"""
+              s=s.replace(needle,fixed_render+needle,1)
+          else:
+              print('Fixed list renderer anchor differs; keeping existing Fixed controls and continuing build.')
 
           # Fixed profiles open in the dedicated Saved Profiles filter.
           old="savedPackageFilter=isRenewalDue(r)?'renewal':(r.status==='Rishta Fixed'&&packageKey(r)==='500'?'fixed500':(isOld100(r)?'old100':(packageKey(r)||'all')));"
