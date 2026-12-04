@@ -47,11 +47,41 @@ function fileToData(f){return new Promise((res,rej)=>{let rd=new FileReader();rd
  if(window.TNMRecoveryPending)showPasswordGate();
  window.TNMSaveStore=saveStore;
  $('forgotPassword').onclick=async()=>{const b=$('forgotPassword');b.disabled=true;report('Sending password reset email…');try{await TNMSupabase.resetPassword();report('Reset link sent to thenikahmatrimony@gmail.com. Check Inbox and Spam.')}catch(e){report(e.message||'Could not send reset email.')}finally{b.disabled=false}};
- $('loginNow').onclick=async()=>{const b=$('loginNow');b.disabled=true;report('Signing in…');try{await TNMSupabase.login('thenikahmatrimony',$('loginPass').value);setLocked(false);$('loginPass').value='';report('Login successful. Syncing profiles…');try{await TNMSupabase.syncNow();report('Login successful. Profiles synced.')}catch(syncError){report('Login successful, but sync failed: '+(syncError.message||'Please tap Sync after checking internet.'));}}catch(e){setLocked(true);report(e.message||'Login failed. Check your password.')}finally{b.disabled=false}};
  $('logoutNow').onclick=async()=>{try{await TNMSupabase.logout();setLocked(true);$('loginPass').value='';report('Logged out successfully.')}catch(e){alert('Logout failed: '+e.message)}};
  $('syncNow').onclick=async()=>{try{$('syncNow').disabled=true;$('syncNow').textContent='Syncing…';await TNMSupabase.syncNow();$('syncNow').textContent='Synced ✓'}catch(e){alert('Sync failed: '+e.message);$('syncNow').textContent='Sync'}finally{$('syncNow').disabled=false}};
  try{await TNMSupabase.ready();const session=await TNMSupabase.getSession();if(session){setLocked(false);await TNMSupabase.syncNow()}else setLocked(true)}catch(e){setLocked(true);report(e.message||'Supabase setup required.')}
  TNMSupabase.startRealtime();
 })();
-
-</body></html>
+</script><script>
+/* Standalone login binding: keep Login responsive even if another dashboard
+   initializer throws before finishing its setup. */
+(function(){
+ const button=document.getElementById('loginNow');
+ const password=document.getElementById('loginPass');
+ const message=document.getElementById('loginMessage');
+ const gate=document.getElementById('loginGate');
+ if(!button||!password||!message||!gate)return;
+ button.type='button';
+ button.addEventListener('click',async function(){
+   if(button.disabled)return;
+   button.disabled=true;
+   message.textContent='Signing in…';
+   try{
+     const api=window.TNMSupabase;
+     if(!api||typeof api.login!=='function')throw new Error('Login service did not load. Close and reopen the app, then try again.');
+     await api.ready();
+     await api.login('thenikahmatrimony',password.value);
+     document.body.classList.remove('locked');
+     gate.style.display='none';
+     password.value='';
+     message.textContent='Login successful. Syncing profiles…';
+     try{await api.syncNow();message.textContent='Login successful. Profiles synced.';}
+     catch(syncError){message.textContent='Login successful, but sync failed: '+(syncError.message||'Check internet and tap Sync.');}
+   }catch(error){
+     document.body.classList.add('locked');
+     gate.style.display='flex';
+     message.textContent=error&&error.message?error.message:'Login failed. Please check your password and internet.';
+   }finally{button.disabled=false;}
+ });
+})();
+</script></body></html>
