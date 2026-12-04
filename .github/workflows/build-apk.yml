@@ -51,7 +51,7 @@ jobs:
           print('Expired profiles now appear only in Renewal List and Saved Profiles > Renewal.')
           PY
       - name: Keep current WhatsApp renewal flow unchanged
-        run: echo 'Preserving existing WhatsApp renewal flow while fixing expiry detection and package-wise renewal lists.'
+        run: echo 'Building TNM APK with optional source-safe dashboard patches and preserved WhatsApp renewal flow.'
       - name: Fix Rishta Fixed, mubarakbad and undo controls
         run: |
           python3 - <<'PY'
