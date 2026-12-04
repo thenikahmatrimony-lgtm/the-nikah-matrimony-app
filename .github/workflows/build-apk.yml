@@ -190,17 +190,17 @@ jobs:
           dashboard="""const activeRecords=records.filter(r=>r.status!=='Rishta Fixed'&&!renewalEligible(r));const freeRecords=activeRecords.filter(r=>packageKey(r)==='free');const freePending=freeRecords.filter(r=>!r.lastPostedDate&&r.status!=='Posted');const freeShared=freeRecords.filter(r=>!!r.lastPostedDate||r.status==='Posted');const listFree=(arr)=>arr.map(r=>'<div class="profile"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+' <button class="secondary" onclick="openSavedProfile(this.dataset.id)" data-id="'+esc(String(r.id))+'">Open</button></div>').join('')||'<small>No profiles</small>';$('packageDashboard').innerHTML='<div class="row"><div class="panel"><b>Total Profiles</b><h2>'+activeRecords.length+'</h2></div><div class="panel"><b>Shared Profiles</b><h2>'+activeRecords.filter(r=>!!r.lastPostedDate||r.status==='Posted').length+'</h2></div><div class="panel"><b>Pending Profiles</b><h2>'+activeRecords.filter(r=>!r.lastPostedDate&&r.status!=='Posted').length+'</h2></div></div><div class="panel"><h3>FREE — PENDING ('+freePending.length+')</h3>'+listFree(freePending)+'</div><div class="panel"><h3>FREE — SHARED ('+freeShared.length+')</h3>'+listFree(freeShared)+'</div>';"""
           s=s[:start]+dashboard+s[end:]
 
-          # A dedicated Rishta Fixed dropdown; Renewal remains its own existing section.
+          # Keep the existing dashboard area, but render Fixed profiles as a dropdown.
           if 'id="fixedDashboardSelect"' not in s:
-              needle='<div id="renewalDashboard"></div></div>'
-              if s.count(needle)==1:
-                  s=s.replace(needle,'<div class="panel"><h2>Rishta Fixed</h2><select id="fixedDashboardSelect" onchange="if(this.value)openSavedProfile(this.value)"><option value="">Select Rishta Fixed Profile</option></select></div><div id="renewalDashboard"></div></div>',1)
+              if 'id="fixedDashboard"' in s:
+                  s=s.replace('<div id="fixedDashboard"></div>','<select id="fixedDashboardSelect" onchange="if(this.value)openSavedProfile(this.value)"><option value="">Select Rishta Fixed Profile</option></select>',1)
               else:
-                  raise SystemExit('Renewal dashboard insertion point not found uniquely')
+                  raise SystemExit('Existing Rishta Fixed dashboard area not found')
           needle="let renewalRows=records.filter(isRenewalDue).sort("
           if s.count(needle)!=1: raise SystemExit('Renewal renderer not found uniquely')
           fixed_render="""let fixedRows=records.filter(r=>r.status==='Rishta Fixed');$('fixedDashboardSelect').innerHTML='<option value="">Select Rishta Fixed Profile ('+fixedRows.length+')</option>'+fixedRows.map(r=>'<option value="'+esc(String(r.id))+'">'+esc(r.shortId||r.id)+' — '+esc(extractName(r.bio)||'Name not found')+'</option>').join('');"""
-          if 'let fixedRows=records.filter(r=>r.status===\'Rishta Fixed\')' not in s:
+          s=re.sub(r"let fixedRows=records\.filter\(r=>r\.status==='Rishta Fixed'\);\$\('fixedDashboard'\)\.innerHTML=.*?;(?=let renewalRows=records\.filter\(isRenewalDue\)\.sort\()",fixed_render,s,count=1)
+          if "$('fixedDashboardSelect').innerHTML=" not in s:
               s=s.replace(needle,fixed_render+needle,1)
           p.write_text(s)
           print('Dashboard package tiles removed; Free Pending/Shared lists, Saved Pending/Shared and Fixed dropdown configured.')
