@@ -82,6 +82,27 @@ jobs:
           p.write_text(s)
           print('Renewal message tracking, Send Again, and elapsed-day display added.')
           PY
+      - name: Fix missing expiry dates and show package-wise renewal details
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('www/index.html')
+          s = p.read_text()
+          changes = [
+            ("function isShareExpired(r){let p=packageKey(r),today=todayISO();if(r.expiry&&today>String(r.expiry).slice(0,10))return true;if((p==='free'||p==='50')&&!!r.lastPostedDate)return true;return false}",
+             "function effectiveExpiry(r){let p=packageKey(r);if(r.expiry)return String(r.expiry).slice(0,10);if(!r.join)return '';let d=new Date(String(r.join).slice(0,10)+'T12:00:00');if(p==='100')d.setDate(d.getDate()+7);else if(p==='300')d.setMonth(d.getMonth()+3);else return '';return d.toISOString().slice(0,10)}function isShareExpired(r){let p=packageKey(r),today=todayISO(),expiry=effectiveExpiry(r);if(expiry&&today>expiry)return true;if(p==='50'&&(!!r.lastPostedDate||r.status==='Posted'||r.status==='Completed'))return true;return false}"),
+            ("function renderRenewalList(){let rows=records.filter(renewalEligible).sort((a,b)=>String(a.expiry||a.join||'').localeCompare(String(b.expiry||b.join||'')));$('renewalCount').textContent=String(rows.length);$('renewalList').innerHTML=rows.map(r=>{let pkgLabel=isOld100(r)?'OLD ₹100 – Until Rishta Fixed':(r.pkgLabel||('₹'+packageKey(r)));let expiry=r.expiry?new Date(r.expiry+'T12:00:00').toLocaleDateString('en-IN'):(packageKey(r)==='50'?'One-time posting completed':'—');return '<div class=\"profile\"><h3>'+esc(r.shortId||r.id)+' — '+esc(extractName(r.bio)||'Name not found')+'</h3><div class=\"meta\">Package: '+esc(pkgLabel)+' • Expiry: '+esc(expiry)+'</div><div class=\"meta\">Registered Mobile: '+esc(r.registeredMobile||'Not saved')+'</div><div class=\"actions\"><button type=\"button\" class=\"secondary\" onclick=\"goToProfile('+r.id+')\">Open Profile</button><button type=\"button\" onclick=\"sendRenewalMessage('+r.id+')\">WhatsApp Renewal Message</button></div></div>'}).join('')||'<small>No expired profiles in any paid package.</small>'}",
+             "function renderRenewalList(){let rows=records.filter(renewalEligible).sort((a,b)=>String(effectiveExpiry(a)||a.join||'').localeCompare(String(effectiveExpiry(b)||b.join||'')));$('renewalCount').textContent=String(rows.length);let groups=['50','100','300','old100'].map(pkg=>{let list=rows.filter(r=>pkg==='old100'?isOld100(r):!isOld100(r)&&packageKey(r)===pkg);if(!list.length)return '';let title=pkg==='old100'?'OLD ₹100 – Until Rishta Fixed':({'50':'₹50 One-Time','100':'₹100 Daily','300':'₹300 Every 2 Days'}[pkg]);return '<div class=\"profile\"><h3>'+title+' ('+list.length+')</h3>'+list.map(r=>{let ex=effectiveExpiry(r),expiry=ex?new Date(ex+'T12:00:00').toLocaleDateString('en-IN'):(pkg==='50'?'Completed':'Not available');let overdue=ex?Math.max(0,Math.floor((new Date(todayISO()+'T12:00:00')-new Date(ex+'T12:00:00'))/86400000)):0;let completed=pkg==='50';return '<div class=\"profile\"><b>'+esc(r.shortId||r.id)+' — '+esc(extractName(r.bio)||'Name not found')+'</b><div class=\"meta\">Package: '+title+' • Validity / Status: '+(completed?'One-Time Posting Completed':'Expired')+' • Expiry: '+expiry+(overdue?' • '+overdue+' days overdue':'')+'</div><div class=\"meta\">Registered Mobile: '+esc(r.registeredMobile||'Not saved')+'</div><div class=\"actions\"><button type=\"button\" class=\"secondary\" onclick=\"goToProfile('+r.id+')\">Open Profile</button>'+(completed?'':'<button type=\"button\" onclick=\"sendRenewalMessage('+r.id+')\">WhatsApp Renewal Message</button>')+'</div></div>'}).join('')+'</div>'}).join('');$('renewalList').innerHTML=groups||'<small>No expired profiles in any paid package.</small>'}"),
+            ("let expiryText=r.expiry?new Date(r.expiry+'T12:00:00').toLocaleDateString('en-IN'):'Validity: until Rishta Fixed / one-time posting completed';let message='Assalamu Alaikum.\\n\\nAapka THE NIKAH MATRIMONY biodata (Profile ID: '+(r.shortId||r.id)+') ki posting validity khatam ho gayi hai.\\n\\nPackage: '+pkgLabel+'\\nExpiry: '+expiryText+'\\n\\nAgar aap dobara biodata posting jari rakhna chahte hain, payment yahan karein:",
+             "let expiryText=effectiveExpiry(r)?new Date(effectiveExpiry(r)+'T12:00:00').toLocaleDateString('en-IN'):'Until Rishta Fixed';let message='Assalamu Alaikum.\\n\\nAapka THE NIKAH MATRIMONY biodata (Profile ID: '+(r.shortId||r.id)+') ki posting validity khatam ho gayi hai.\\n\\nPackage: '+pkgLabel+'\\nExpiry: '+expiryText+'\\n\\nAgar aap dobara biodata posting jari rakhna chahte hain, payment yahan karein:")
+          ]
+          for old, new in changes:
+              count=s.count(old)
+              if count!=1: raise SystemExit(f'Expected one exact match, found {count}: {old[:90]}')
+              s=s.replace(old,new,1)
+          p.write_text(s)
+          print('Daily/3-month expiry fallback, package-wise renewal lists, and ₹50 completed-only display applied.')
+          PY
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
