@@ -48,38 +48,11 @@ function fileToData(f){return new Promise((res,rej)=>{let rd=new FileReader();rd
  window.TNMSaveStore=saveStore;
  $('forgotPassword').onclick=async()=>{const b=$('forgotPassword');b.disabled=true;report('Sending password reset email…');try{await TNMSupabase.resetPassword();report('Reset link sent to thenikahmatrimony@gmail.com. Check Inbox and Spam.')}catch(e){report(e.message||'Could not send reset email.')}finally{b.disabled=false}};
  $('toggleLoginPassword').onclick=()=>{const input=$('loginPass'),button=$('toggleLoginPassword'),showing=input.type==='password';input.type=showing?'text':'password';button.textContent=showing?'Hide':'Show';button.setAttribute('aria-pressed',String(showing));};
- $('loginNow').onclick=async()=>{const b=$('loginNow');b.disabled=true;report('Signing in…');try{await TNMSupabase.login('thenikahmatrimony',$('loginPass').value);setLocked(false);$('loginPass').value='';report('');await TNMSupabase.syncNow();}catch(e){setLocked(true);report(e.message||'Login failed. Check your password.')}finally{b.disabled=false}};
+ $('loginNow').onclick=async()=>{const b=$('loginNow');b.disabled=true;report('Signing in…');try{await TNMSupabase.login('thenikahmatrimony',$('loginPass').value);setLocked(false);$('loginPass').value='';report('Login successful. Syncing profiles…');try{await TNMSupabase.syncNow();report('Login successful. Profiles synced.')}catch(syncError){report('Login successful, but sync failed: '+(syncError.message||'Please tap Sync after checking internet.'));}}catch(e){setLocked(true);report(e.message||'Login failed. Check your password.')}finally{b.disabled=false}};
  $('logoutNow').onclick=async()=>{try{await TNMSupabase.logout();setLocked(true);$('loginPass').value='';report('Logged out successfully.')}catch(e){alert('Logout failed: '+e.message)}};
  $('syncNow').onclick=async()=>{try{$('syncNow').disabled=true;$('syncNow').textContent='Syncing…';await TNMSupabase.syncNow();$('syncNow').textContent='Synced ✓'}catch(e){alert('Sync failed: '+e.message);$('syncNow').textContent='Sync'}finally{$('syncNow').disabled=false}};
  try{await TNMSupabase.ready();const session=await TNMSupabase.getSession();if(session){setLocked(false);await TNMSupabase.syncNow()}else setLocked(true)}catch(e){setLocked(true);report(e.message||'Supabase setup required.')}
  TNMSupabase.startRealtime();
 })();
 
-<script>
-/* Password visibility controls for login and password update forms. */
-(function(){
-  ['loginPass','newPassword','confirmPassword'].forEach(function(id){
-    var field=document.getElementById(id);
-    if(!field || field.dataset.visibilityToggle==='1') return;
-    field.dataset.visibilityToggle='1';
-    var wrap=document.createElement('div');
-    wrap.style.cssText='position:relative;width:100%;';
-    field.parentNode.insertBefore(wrap,field);
-    wrap.appendChild(field);
-    field.style.paddingRight='52px';
-    var toggle=document.createElement('button');
-    toggle.type='button';
-    toggle.textContent='Show';
-    toggle.setAttribute('aria-label','Show password');
-    toggle.style.cssText='position:absolute;right:6px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:6px 9px;background:#e4ebe6;color:#123b2e;border-radius:7px;font-size:12px;';
-    toggle.addEventListener('click',function(){
-      var visible=field.type==='password';
-      field.type=visible?'text':'password';
-      toggle.textContent=visible?'Hide':'Show';
-      toggle.setAttribute('aria-label',visible?'Hide password':'Show password');
-    });
-    wrap.appendChild(toggle);
-  });
-})();
-</script>
-</script></body></html>
+</body></html>
