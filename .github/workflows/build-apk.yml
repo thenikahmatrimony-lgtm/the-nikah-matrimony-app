@@ -89,8 +89,8 @@ jobs:
               n=s.count(old)
               if n!=1: raise SystemExit(f'{label}: expected 1 match, found {n}')
               s=s.replace(old,new,1)
-          rep("let group=records.filter(r=>pkg==='old100'?isOld100(r):(!isOld100(r)&&packageKey(r)===pkg)),totalAmount=",
-              "let group=records.filter(r=>r.status!=='Rishta Fixed'&&(pkg==='old100'?isOld100(r):(!isOld100(r)&&packageKey(r)===pkg))),totalAmount=","package grouping")
+          rep("let group=records.filter(r=>!isRenewalRecord(r)&&(pkg==='old100'?isOld100(r):(!isOld100(r)&&packageKey(r)===pkg))),totalAmount=",
+              "let group=records.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalRecord(r)&&(pkg==='old100'?isOld100(r):(!isOld100(r)&&packageKey(r)===pkg))),totalAmount=","package grouping")
           rep('<div id="renewalDashboard"></div>',
               '<div id="renewalDashboard"></div><div class="panel"><h2>Rishta Fixed List</h2><div id="fixedDashboard"></div></div>',"fixed dashboard")
           rep('<option value="free">FREE</option>',
@@ -100,7 +100,11 @@ jobs:
           rep("let renewalRows=records.filter(isRenewalDue).sort(",
               '''let fixedRows=records.filter(r=>r.status==='Rishta Fixed');$('fixedDashboard').innerHTML=fixedRows.map(r=>'<div class="profile"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+'<div class="meta">'+esc(r.pkgLabel||r.pkg)+' • Fixed: '+esc(formatDateIN(r.fixedAt))+'</div><div class="actions"><button class="secondary" onclick="goToProfile('+r.id+')">Open Profile</button><button class="secondary" onclick="sendFixedMessage('+r.id+')">WhatsApp Mubarakbad</button><button class="secondary" onclick="undoFixed('+r.id+')">Undo Fixed</button></div></div>').join('')||'<small>Koi Rishta Fixed profile nahi hai.</small>';let renewalRows=records.filter(isRenewalDue).sort(''',"fixed renderer")
           rep("window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage())};",
-              "window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage(),true)};","Mubarakbad")
+              "window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage(),false)};","Mubarakbad")
+          a=s.index("window.makeFixedMessage=function(){return '")
+          b=s.index("};window.sendTnmWhatsApp",a)+2
+          s=s[:a]+"""window.makeFixedMessage=function(){return '🌸 THE NIKAH MATRIMONY 🌸\\n\\nAssalamu Alaikum wa Rahmatullahi wa Barakatuhu\\n\\nAlhamdulillah! ❤️\\n\\nAapko aur aapke ghar walon ko rishta tay hone ki dil se bahut bahut Mubarakbad! 🤲\\n\\nAllah Ta\'ala is rishte ko dono ke haq mein behtareen banaye, dono ke darmiyan mohabbat, izzat, samajh aur bharosa ata farmaye.\\n\\nAllah dono ki zindagi ko khushiyon, sukoon aur rehmat se bhar de, har buri nazar aur pareshani se hifazat farmaye aur dono families ke darmiyan hamesha khushgawaar talluqaat qayam rakhe.\\n\\nAllah aap sabki nek duaon ko qubool farmaye aur har qadam par apni rehmat aur barkat ata farmaye. Aameen! 🤲\\n\\nDuaon mein yaad rakhiye.\\n\\nAn Initiative by THE NIKAH MATRIMONY\\nRishta ap ka, koshish humari.'};"""+s[b:]
+
           rep("window.del=id=>{if(confirm('Delete this profile?')){let r=records.find(x=>x.id===id);",
               "window.del=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(confirm('Delete this profile?')){","delete lookup")
           rep("records=records.filter(x=>x.id!==id);saveStore();",
