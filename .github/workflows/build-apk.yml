@@ -79,6 +79,49 @@ jobs:
           p.write_text(s)
           print('Rishta Fixed confirmation, WhatsApp mubarakbad, undo and fixed renewal visibility patched.')
           PY
+      - name: Separate Rishta Fixed from Renewal and fix delete
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('www/index.html')
+          s = p.read_text()
+          def rep(old, new, label):
+              global s
+              n = s.count(old)
+              if n != 1:
+                  raise SystemExit(f'{label}: expected 1 match, found {n}')
+              s = s.replace(old, new, 1)
+          # Fixed profiles are never Renewal profiles and never part of active package totals.
+          rep("function isRenewalRecord(r){return r.status==='Rishta Fixed'||renewalEligible(r)}",
+              "function isRenewalRecord(r){return renewalEligible(r)}", "renewal classifier")
+          rep("let group=records.filter(r=>!isRenewalRecord(r)&&(pkg==='old100'?",
+              "let group=records.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalRecord(r)&&(pkg==='old100'?", "package grouping")
+          rep("records.filter(r=>isRenewalDue(r)||r.status==='Rishta Fixed')",
+              "records.filter(isRenewalDue)", "renewal dashboard")
+          # Add a separate fixed list in Dashboard and a separate Saved Profiles filter.
+          rep('<div id="renewalDashboard"></div></div>',
+              '<div id="renewalDashboard"></div><div class="panel"><h2>Rishta Fixed List</h2><div id="fixedDashboard"></div></div></div>',
+              "fixed dashboard container")
+          rep('<option value="renewal">RENEWAL LIST (₹50 / ₹100 / ₹300)</option>',
+              '<option value="renewal">RENEWAL LIST</option><option value="fixed">RISHTA FIXED LIST</option>',
+              "saved filters")
+          rep("let savedSource=savedPackageFilter==='renewal'?allMatching.filter(isRenewalRecord):matching;",
+              "let savedSource=savedPackageFilter==='renewal'?allMatching.filter(isRenewalRecord):savedPackageFilter==='fixed'?allMatching.filter(r=>r.status==='Rishta Fixed'):matching;",
+              "saved list source")
+          rep("savedPackageFilter==='renewal'?savedSource:savedSource.filter(",
+              "['renewal','fixed'].includes(savedPackageFilter)?savedSource:savedSource.filter(", "saved package filter")
+          rep("savedPackageFilter==='renewal'?'Renewal Profiles':'Matching Profiles'",
+              "savedPackageFilter==='renewal'?'Renewal Profiles':savedPackageFilter==='fixed'?'Rishta Fixed Profiles':'Matching Profiles'",
+              "saved heading")
+          # Put fixed records into their own dashboard list, with WhatsApp and undo actions.
+          rep("$('renewalDashboard').innerHTML=",
+              "$('fixedDashboard').innerHTML=records.filter(r=>r.status==='Rishta Fixed').map(r=>'<div class=\"profile\"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+'<div class=\"meta\">'+esc(r.pkgLabel||r.pkg)+' • Fixed: '+esc(formatDateIN(r.fixedAt))+'</div><div class=\"actions\"><button class=\"secondary\" onclick=\"goToProfile('+r.id+')\">Open Profile</button><button class=\"secondary\" onclick=\"sendFixedMessage('+r.id+')\">WhatsApp Mubarakbad</button><button class=\"secondary\" onclick=\"undoFixed('+r.id+')\">Undo Fixed</button></div></div>').join('')||'<small>Koi Rishta Fixed profile nahi hai.</small>';$('renewalDashboard').innerHTML=", "fixed dashboard renderer")
+          # Match IDs as strings, retain explicit confirmation and only remove when user confirms.
+          rep("window.del=id=>{if(confirm('Delete this profile?')){let r=records.find(x=>x.id===id);",
+              "window.del=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(confirm('Kya waqai is biodata ko delete karna hai? Yeh action record ko remove karega.')){", "delete ID matching")
+          p.write_text(s)
+          print('Rishta Fixed has its own Dashboard/Saved list; excluded from Renewal; delete lookup uses string-safe IDs.')
+          PY
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
