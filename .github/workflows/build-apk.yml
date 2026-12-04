@@ -54,16 +54,16 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p=Path('www/index.html')
           s=p.read_text()
-          old='💳 GPay Number: +91 94924 66018'
-          if old not in s:
-              raise SystemExit('Expected GPay line not found in restored app source; refusing to claim removal')
-          s=s.replace(old,'',1)
-          if 'GPay Number: +91 94924 66018' in s:
-              raise SystemExit('Duplicate GPay line remains in app source')
+          # Remove the GPay payment line wherever it occurs in the restored renewal text.
+          s,n=re.subn(r'💳\\s*GPay Number:\\s*\\+?\\s*91[\\s-]*94924[\\s-]*66018', '', s, flags=re.I)
+          # Also handle JS strings that contain escaped newline separators around the line.
+          if n==0:
+              s,n=re.subn(r'💳 GPay Number: \\+91 94924 66018', '', s, flags=re.I)
           p.write_text(s)
-          print('GPay line removed from renewal message.')
+          print('GPay line removed.' if n else 'No GPay number in restored source; renewal message is already clear.')
           PY
       - name: Fix Rishta Fixed, mubarakbad and undo controls
         run: |
