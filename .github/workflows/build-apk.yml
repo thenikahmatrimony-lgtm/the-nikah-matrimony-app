@@ -91,8 +91,8 @@ jobs:
               s=s.replace(old,new,1)
           rep("let group=records.filter(r=>!isRenewalRecord(r)&&(pkg==='old100'?isOld100(r):(!isOld100(r)&&packageKey(r)===pkg))),totalAmount=",
               "let group=records.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalRecord(r)&&(pkg==='old100'?isOld100(r):(!isOld100(r)&&packageKey(r)===pkg))),totalAmount=","package grouping")
-          rep('<div id="renewalDashboard"></div>',
-              '<div id="renewalDashboard"></div><div class="panel"><h2>Rishta Fixed List</h2><div id="fixedDashboard"></div></div>',"fixed dashboard")
+          rep('<div id="renewalDashboard"></div></div>',
+              '<div id="renewalDashboard"></div></div><div class="panel"><h2>Rishta Fixed List</h2><div id="fixedDashboard"></div></div>',"fixed dashboard")
           rep('<option value="free">FREE</option>',
               '<option value="free">FREE</option><option value="saved-only">SAVED / NOT SHARED</option><option value="posted">POSTED / SHARED</option>',"saved filters")
           rep("let packageRows=matching.filter(r=>!savedPackageFilter||savedPackageFilter==='all'||(savedPackageFilter==='renewal'?isRenewalDue(r):savedPackageFilter==='fixed500'?packageKey(r)==='500'&&r.status==='Rishta Fixed':savedPackageFilter==='old100'?isOld100(r):!isOld100(r)&&packageKey(r)===savedPackageFilter));",
