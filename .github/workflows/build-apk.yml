@@ -61,35 +61,6 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
-      - name: Patch Capacitor Android multi-image sharing ClipData
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path('node_modules/@capacitor/share/android/src/main/java/com/capacitorjs/plugins/share/SharePlugin.java')
-          s = p.read_text()
-          if 'intent.setClipData(clipData);' not in s:
-              pattern = r'(if\\s*\\(fileUris\\.size\\(\\)\\s*>\\s*1\\s*\\{)'
-              match = re.search(pattern, s)
-              if not match:
-                  print('This Capacitor version has a different multi-image implementation; keeping its native share code unchanged.')
-              else:
-                  indent = '            '
-                  addition = (
-                      '\\\\n' + indent + '    ClipData clipData = ClipData.newRawUri("", fileUris.get(0));'
-                      + '\\\\n' + indent + '    for (int i = 1; i < fileUris.size(); i++) {'
-                      + '\\\\n' + indent + '        clipData.addItem(new ClipData.Item(fileUris.get(i)));'
-                      + '\\\\n' + indent + '    }'
-                      + '\\\\n' + indent + '    intent.setType("image/*");'
-                      + '\\\\n' + indent + '    intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, fileUris);'
-                      + '\\\\n' + indent + '    intent.setClipData(clipData);'
-                  )
-                  s = s[:match.end()] + addition + s[match.end():]
-                  p.write_text(s)
-                  print('Added Android ClipData support for multiple shared images')
-          else:
-              print('Android multi-image ClipData support is already present')
-          PY
       - name: Bundle Capacitor plugins
         run: |
           npx esbuild www/plugins.js --bundle --format=iife --outfile=www/plugins.bundle.js
