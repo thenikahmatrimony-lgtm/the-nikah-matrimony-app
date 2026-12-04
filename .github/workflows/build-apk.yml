@@ -64,9 +64,10 @@ jobs:
           old = "records.filter(isRenewalDue)"
           if s.count(old) == 1:
               s = s.replace(old, "records.filter(r=>isRenewalDue(r)||r.status==='Rishta Fixed')", 1)
-          a = s.index("window.sendFixedMessage=function(id){")
-          b = s.index("window.sendRenewalMessage=function(id){", a)
-          s = s[:a] + "window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage(),true)};" + s[b:]
+          old = "window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage())};"
+          new = "window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage(),true)};"
+          if s.count(old) == 1:
+              s = s.replace(old, new, 1)
           a = s.index("window.fixed=id=>{")
           b = s.index("window.del=id=>", a)
           fixed_code = """window.fixed=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(!confirm('Kya aap confirm karte hain ke is profile ka Rishta Fixed ho gaya?'))return;r.status='Rishta Fixed';r.fixedAt=todayISO();saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM status sync failed:',e.message));if(confirm('Alhamdulillah! Kya Mubarakbad aur dua ka WhatsApp message bhejna hai?'))window.sendFixedMessage(id)};window.undoFixed=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(!confirm('Rishta Fixed status hata kar profile ko wapas Active karna hai?'))return;r.status='Active';r.fixedAt='';saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM status sync failed:',e.message));alert('Status wapas Active ho gaya. Profile apne original package mein aa gaya hai.')};"""
