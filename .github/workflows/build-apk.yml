@@ -16,6 +16,40 @@ jobs:
         uses: actions/checkout@v4
       - name: Restore uploaded TNM FINAL app screen and features
         run: base64 -d tnm-uploaded-index.gz.b64 | gzip -dc > www/index.html
+      - name: Move expired profiles exclusively into Renewal
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('www/index.html')
+          s = p.read_text()
+          changes = [
+            ('<option value="free">FREE</option><option value="all">ALL PACKAGES</option>',
+             '<option value="free">FREE</option><option value="renewal">RENEWAL</option><option value="all">ALL PACKAGES</option>'),
+            ("function renewalEligible(r){return r.status!=='Rishta Fixed'&&packageKey(r)!=='free'&&(r.status==='Expired'||isShareExpired(r))}",
+             "function renewalEligible(r){return r.status!=='Rishta Fixed'&&packageKey(r)!=='free'&&(r.status==='Expired'||isShareExpired(r))}function isRenewalRecord(r){return renewalEligible(r)}"),
+            ("let group=records.filter(r=>pkg==='old100'?isOld100(r):(!isOld100(r)&&packageKey(r)===pkg)),totalAmount=",
+             "let group=records.filter(r=>!isRenewalRecord(r)&&(pkg==='old100'?isOld100(r):(!isOld100(r)&&packageKey(r)===pkg))),totalAmount="),
+            ("let matching=records.filter(r=>{const bio=String(r.bio||''),",
+             "let allMatching=records.filter(r=>{const bio=String(r.bio||''),"),
+            ("return false;});$('dashboardSearchResults').innerHTML=q?",
+             "return false;});let matching=allMatching.filter(r=>!isRenewalRecord(r));$('dashboardSearchResults').innerHTML=q?"),
+            ("let packageRows=matching.filter(r=>!savedPackageFilter||savedPackageFilter==='all'||(savedPackageFilter==='old100'?isOld100(r):!isOld100(r)&&packageKey(r)===savedPackageFilter));",
+             "let savedSource=savedPackageFilter==='renewal'?allMatching.filter(isRenewalRecord):matching;let packageRows=savedPackageFilter==='renewal'?savedSource:savedSource.filter(r=>!savedPackageFilter||savedPackageFilter==='all'||(savedPackageFilter==='old100'?isOld100(r):!isOld100(r)&&packageKey(r)===savedPackageFilter));"),
+            ("$('savedCounts').innerHTML=savedPackageFilter?'<b>Total: '+packageRows.length+'</b> |",
+             "$('savedCounts').innerHTML=savedPackageFilter?'<b>'+(savedPackageFilter==='renewal'?'Renewal Profiles':'Total')+': '+packageRows.length+'</b> |"),
+            ("$('savedProfilesList').innerHTML=savedPackageFilter?('<h3>Matching Profiles ('+marriageRows.length+')</h3>'",
+             "$('savedProfilesList').innerHTML=savedPackageFilter?('<h3>'+(savedPackageFilter==='renewal'?'Renewal Profiles':'Matching Profiles')+' ('+marriageRows.length+')</h3>'"),
+            ("window.goToProfile=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;savedPackageFilter=isOld100(r)?'old100':(packageKey(r)||'all');",
+             "window.goToProfile=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;savedPackageFilter=isRenewalRecord(r)?'renewal':(isOld100(r)?'old100':(packageKey(r)||'all'));")
+          ]
+          for old, new in changes:
+              count = s.count(old)
+              if count != 1:
+                  raise SystemExit(f'Expected one occurrence, found {count}: {old[:100]}')
+              s = s.replace(old, new, 1)
+          p.write_text(s)
+          print('Expired profiles now appear only in Renewal List and Saved Profiles > Renewal.')
+          PY
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
@@ -35,20 +69,20 @@ jobs:
           p = Path('node_modules/@capacitor/share/android/src/main/java/com/capacitorjs/plugins/share/SharePlugin.java')
           s = p.read_text()
           if 'intent.setClipData(clipData);' not in s:
-              pattern = r'(if\s*\(fileUris\.size\(\)\s*>\s*1\s*\{)'
+              pattern = r'(if\\s*\\(fileUris\\.size\\(\\)\\s*>\\s*1\\s*\\{)'
               match = re.search(pattern, s)
               if not match:
                   print('This Capacitor version has a different multi-image implementation; keeping its native share code unchanged.')
               else:
                   indent = '            '
                   addition = (
-                      '\\n' + indent + '    ClipData clipData = ClipData.newRawUri("", fileUris.get(0));'
-                      + '\\n' + indent + '    for (int i = 1; i < fileUris.size(); i++) {'
-                      + '\\n' + indent + '        clipData.addItem(new ClipData.Item(fileUris.get(i)));'
-                      + '\\n' + indent + '    }'
-                      + '\\n' + indent + '    intent.setType("image/*");'
-                      + '\\n' + indent + '    intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, fileUris);'
-                      + '\\n' + indent + '    intent.setClipData(clipData);'
+                      '\\\\n' + indent + '    ClipData clipData = ClipData.newRawUri("", fileUris.get(0));'
+                      + '\\\\n' + indent + '    for (int i = 1; i < fileUris.size(); i++) {'
+                      + '\\\\n' + indent + '        clipData.addItem(new ClipData.Item(fileUris.get(i)));'
+                      + '\\\\n' + indent + '    }'
+                      + '\\\\n' + indent + '    intent.setType("image/*");'
+                      + '\\\\n' + indent + '    intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, fileUris);'
+                      + '\\\\n' + indent + '    intent.setClipData(clipData);'
                   )
                   s = s[:match.end()] + addition + s[match.end():]
                   p.write_text(s)
