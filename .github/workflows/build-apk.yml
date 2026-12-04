@@ -58,27 +58,25 @@ jobs:
           from pathlib import Path
           p = Path('www/index.html')
           s = p.read_text()
-          changes = [
-            ("function isRenewalRecord(r){return renewalEligible(r)}",
-             "function isRenewalRecord(r){return r.status==='Rishta Fixed'||renewalEligible(r)}"),
-            ("let renewalRows=records.filter(isRenewalDue).sort((a,b)=>String(a.expiry||a.lastPostedDate||'').localeCompare(String(b.expiry||b.lastPostedDate||'')));",
-             "let renewalRows=records.filter(isRenewalRecord).sort((a,b)=>String(a.expiry||a.lastPostedDate||'').localeCompare(String(b.expiry||b.lastPostedDate||'')));"),
-            ("window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage())};",
-             "window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage(),true)};"),
-            ("window.fixed=id=>{let r=records.find(x=>x.id===id);if(!r)return;r.status='Rishta Fixed';saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM status sync failed:',e.message));if(typeof render==='function')render();if(confirm('Rishta Fixed — sharing has been stopped for this profile. Kya Mubarakbad aur dua ka WhatsApp message bhejna hai?'))window.sendFixedMessage(id)};",
-             "window.fixed=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(!confirm('Kya aap confirm karte hain ke is profile ka Rishta Fixed ho gaya? Share button band ho jayega.'))return;r.status='Rishta Fixed';r.fixedAt=todayISO();saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM status sync failed:',e.message));alert('Rishta Fixed status save ho gaya. Profile package-wise Renewal / Rishta Fixed list mein chala gaya.');if(confirm('Kya abhi Mubarakbad aur dua ka WhatsApp message bhejna hai?'))window.sendFixedMessage(id)};window.undoFixed=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(!confirm('Rishta Fixed status hata kar profile ko wapas Active karna hai?'))return;r.status='Active';r.fixedAt='';saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM status sync failed:',e.message));alert('Status wapas Active ho gaya. Profile apne original package mein aa gaya hai aur sharing dobara available hai.');};"),
-            ("detail.status==='Rishta Fixed'?'<button class=\"secondary\" onclick=\"sendFixedMessage('+detail.id+')\">WhatsApp Mubarakbad Message</button>'",
-             "detail.status==='Rishta Fixed'?'<button class=\"secondary\" onclick=\"sendFixedMessage('+detail.id+')\">WhatsApp Mubarakbad Message</button><button class=\"secondary\" onclick=\"undoFixed('+detail.id+')\">Status Wapas Active Karein</button>'"),
-            ("'<button class=\"secondary\" onclick=\"sendRenewalMessage('+r.id+')\">WhatsApp Renewal Message</button></div></div>'",
-             "'+(r.status==='Rishta Fixed'?'<button class=\"secondary\" onclick=\"sendFixedMessage('+r.id+')\">Mubarakbad Message</button><button class=\"secondary\" onclick=\"undoFixed('+r.id+')\">Undo Fixed</button>':(packageKey(r)==='50'?'':'<button class=\"secondary\" onclick=\"sendRenewalMessage('+r.id+')\">WhatsApp Renewal Message</button>'))+'</div></div>'")
-          ]
-          for old, new in changes:
-              count = s.count(old)
-              if count != 1:
-                  raise SystemExit(f'Expected one occurrence, found {count}: {old[:110]}')
-              s = s.replace(old, new, 1)
+          def rep(old, new, label):
+              n = s.count(old)
+              if n != 1:
+                  raise SystemExit(f'{label}: expected 1 match, got {n}')
+              return s.replace(old, new, 1)
+          s = rep("function isRenewalRecord(r){return renewalEligible(r)}",
+                  "function isRenewalRecord(r){return r.status==='Rishta Fixed'||renewalEligible(r)}", "renewal classification")
+          s = rep("records.filter(isRenewalDue)",
+                  "records.filter(r=>isRenewalDue(r)||r.status==='Rishta Fixed')", "fixed renewal rows")
+          s = rep("window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage())};",
+                  "window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage(),true)};", "mubarakbad WhatsApp")
+          s = rep("window.fixed=id=>{let r=records.find(x=>x.id===id);if(!r)return;r.status='Rishta Fixed';saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM status sync failed:',e.message));if(typeof render==='function')render();if(confirm('Rishta Fixed — sharing has been stopped for this profile. Kya Mubarakbad aur dua ka WhatsApp message bhejna hai?'))window.sendFixedMessage(id)};",
+                  "window.fixed=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(!confirm('Kya aap confirm karte hain ke is profile ka Rishta Fixed ho gaya? Share button band ho jayega.'))return;r.status='Rishta Fixed';r.fixedAt=todayISO();saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM status sync failed:',e.message));alert('Rishta Fixed status save ho gaya. Profile package-wise Renewal / Rishta Fixed list mein chala gaya.');if(confirm('Kya abhi Mubarakbad aur dua ka WhatsApp message bhejna hai?'))window.sendFixedMessage(id)};window.undoFixed=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(!confirm('Rishta Fixed status hata kar profile ko wapas Active karna hai?'))return;r.status='Active';r.fixedAt='';saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM status sync failed:',e.message));alert('Status wapas Active ho gaya. Profile apne original package mein aa gaya hai aur sharing dobara available hai.');};",
+                  "fixed status and undo")
+          s = rep("detail.status==='Rishta Fixed'?'<button class=\\"secondary\\" onclick=\\"sendFixedMessage('+detail.id+')\\">WhatsApp Mubarakbad Message</button>'",
+                  "detail.status==='Rishta Fixed'?'<button class=\\"secondary\\" onclick=\\"sendFixedMessage('+detail.id+')\\">WhatsApp Mubarakbad Message</button><button class=\\"secondary\\" onclick=\\"undoFixed('+detail.id+')\\">Status Wapas Active Karein</button>'", "undo button")
+          s = s.replace("if(packageKey(r)==='50'?'':'<button class=\\"secondary\\" onclick=\\"sendRenewalMessage('+r.id+')\\">WhatsApp Renewal Message</button>')", "if(packageKey(r)==='50'?'':'<button class=\\"secondary\\" onclick=\\"sendRenewalMessage('+r.id+')\\">WhatsApp Renewal Message</button>')")
           p.write_text(s)
-          print('Rishta Fixed status, undo, WhatsApp mubarakbad and fixed-profile renewal routing patched.')
+          print('Fixed status, undo and WhatsApp message flow patched.')
           PY
       - name: Setup Java 21
         uses: actions/setup-java@v4
