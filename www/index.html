@@ -61,6 +61,8 @@ function fileToData(f){return new Promise((res,rej)=>{let rd=new FileReader();rd
  const message=document.getElementById('loginMessage');
  const gate=document.getElementById('loginGate');
  if(!button||!password||!message||!gate)return;
+ /* Remove the earlier onclick binding; this listener is the sole login handler. */
+ button.onclick=null;
  button.type='button';
  button.addEventListener('click',async function(){
    if(button.disabled)return;
