@@ -91,36 +91,42 @@ jobs:
               if n != 1:
                   raise SystemExit(f'{label}: expected 1 match, found {n}')
               s = s.replace(old, new, 1)
-          # Fixed profiles are never Renewal profiles and never part of active package totals.
-          rep("function isRenewalRecord(r){return r.status==='Rishta Fixed'||renewalEligible(r)}",
-              "function isRenewalRecord(r){return renewalEligible(r)}", "renewal classifier")
-          rep("let group=records.filter(r=>!isRenewalRecord(r)&&(pkg==='old100'?",
-              "let group=records.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalRecord(r)&&(pkg==='old100'?", "package grouping")
-          rep("records.filter(r=>isRenewalDue(r)||r.status==='Rishta Fixed')",
-              "records.filter(isRenewalDue)", "renewal dashboard")
-          # Add a separate fixed list in Dashboard and a separate Saved Profiles filter.
-          rep('<div id="renewalDashboard"></div></div>',
-              '<div id="renewalDashboard"></div><div class="panel"><h2>Rishta Fixed List</h2><div id="fixedDashboard"></div></div></div>',
+          # Exclude fixed profiles from active package totals.
+          rep("let group=records.filter(r=>pkg==='old100'?",
+              "let group=records.filter(r=>r.status!=='Rishta Fixed'&&(pkg==='old100'?", "package group start")
+          rep("(!isOld100(r)&&packageKey(r)===pkg)),totalAmount=",
+              "(!isOld100(r)&&packageKey(r)===pkg))),totalAmount=", "package group end")
+          # Dedicated Rishta Fixed panel on Dashboard.
+          rep('<div id="renewalDashboard"></div>',
+              '<div id="renewalDashboard"></div><div class="panel"><h2>Rishta Fixed List</h2><div id="fixedDashboard"></div></div>',
               "fixed dashboard container")
-          rep('<option value="renewal">RENEWAL LIST (₹50 / ₹100 / ₹300)</option>',
-              '<option value="renewal">RENEWAL LIST</option><option value="fixed">RISHTA FIXED LIST</option>',
-              "saved filters")
-          rep("let savedSource=savedPackageFilter==='renewal'?allMatching.filter(isRenewalRecord):matching;",
-              "let savedSource=savedPackageFilter==='renewal'?allMatching.filter(isRenewalRecord):savedPackageFilter==='fixed'?allMatching.filter(r=>r.status==='Rishta Fixed'):matching;",
-              "saved list source")
-          rep("savedPackageFilter==='renewal'?savedSource:savedSource.filter(",
-              "['renewal','fixed'].includes(savedPackageFilter)?savedSource:savedSource.filter(", "saved package filter")
-          rep("savedPackageFilter==='renewal'?'Renewal Profiles':'Matching Profiles'",
-              "savedPackageFilter==='renewal'?'Renewal Profiles':savedPackageFilter==='fixed'?'Rishta Fixed Profiles':'Matching Profiles'",
-              "saved heading")
-          # Put fixed records into their own dashboard list, with WhatsApp and undo actions.
-          rep("$('renewalDashboard').innerHTML",
-              "$('fixedDashboard').innerHTML=records.filter(r=>r.status==='Rishta Fixed').map(r=>'<div class=\"profile\"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+'<div class=\"meta\">'+esc(r.pkgLabel||r.pkg)+' • Fixed: '+esc(formatDateIN(r.fixedAt))+'</div><div class=\"actions\"><button class=\"secondary\" onclick=\"goToProfile('+r.id+')\">Open Profile</button><button class=\"secondary\" onclick=\"sendFixedMessage('+r.id+')\">WhatsApp Mubarakbad</button><button class=\"secondary\" onclick=\"undoFixed('+r.id+')\">Undo Fixed</button></div></div>').join('')||'<small>Koi Rishta Fixed profile nahi hai.</small>';$('renewalDashboard').innerHTML", "fixed dashboard renderer")
-          # Match IDs as strings, retain explicit confirmation and only remove when user confirms.
+          # Separate Saved / Not Shared and Posted / Shared views.
+          rep('<option value="free">FREE</option>',
+              '<option value="free">FREE</option><option value="saved-only">SAVED / NOT SHARED</option><option value="posted">POSTED / SHARED</option>',
+              "saved/posted filters")
+          rep("let packageRows=matching.filter(r=>!savedPackageFilter||savedPackageFilter==='all'||(savedPackageFilter==='renewal'?isRenewalDue(r):savedPackageFilter==='fixed500'?packageKey(r)==='500'&&r.status==='Rishta Fixed':savedPackageFilter==='old100'?isOld100(r):!isOld100(r)&&packageKey(r)===savedPackageFilter));",
+              "let packageRows=matching.filter(r=>!savedPackageFilter||savedPackageFilter==='all'||(savedPackageFilter==='saved-only'?!r.lastPostedDate&&r.status!=='Rishta Fixed':savedPackageFilter==='posted'?!!r.lastPostedDate||r.status==='Posted':savedPackageFilter==='renewal'?isRenewalDue(r):savedPackageFilter==='fixed500'?packageKey(r)==='500'&&r.status==='Rishta Fixed':savedPackageFilter==='old100'?isOld100(r):!isOld100(r)&&packageKey(r)===savedPackageFilter));",
+              "saved and posted filtering")
+          rep("$('savedCounts').innerHTML=savedPackageFilter?'<b>Total: '+packageRows.length+'</b>",
+              "$('savedCounts').innerHTML=savedPackageFilter?'<b>'+(savedPackageFilter==='saved-only'?'Saved / Not Shared':savedPackageFilter==='posted'?'Posted / Shared':'Total')+': '+packageRows.length+'</b>",
+              "saved counts label")
+          # Render fixed list independently; renewalRows remains only due/eligible records.
+          rep("let renewalRows=records.filter(isRenewalDue).sort(",
+              "let fixedRows=records.filter(r=>r.status==='Rishta Fixed');$('fixedDashboard').innerHTML=fixedRows.map(r=>'<div class=\"profile\"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+'<div class=\"meta\">'+esc(r.pkgLabel||r.pkg)+' • Fixed: '+esc(formatDateIN(r.fixedAt))+'</div><div class=\"actions\"><button class=\"secondary\" onclick=\"goToProfile('+r.id+')\">Open Profile</button><button class=\"secondary\" onclick=\"sendFixedMessage('+r.id+')\">WhatsApp Mubarakbad</button><button class=\"secondary\" onclick=\"undoFixed('+r.id+')\">Undo Fixed</button></div></div>').join('')||'<small>Koi Rishta Fixed profile nahi hai.</small>';let renewalRows=records.filter(isRenewalDue).sort(",
+              "fixed dashboard renderer")
+          # Use the renewal WhatsApp number-selection flow for Mubarakbad too.
+          rep("window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage())};",
+              "window.sendFixedMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeFixedMessage(),true)};",
+              "Mubarakbad WhatsApp flow")
+          # Delete by string-normalized ID so numeric/string button IDs match.
           rep("window.del=id=>{if(confirm('Delete this profile?')){let r=records.find(x=>x.id===id);",
-              "window.del=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(confirm('Kya waqai is biodata ko delete karna hai? Yeh action record ko remove karega.')){", "delete ID matching")
+              "window.del=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(confirm('Delete this profile?')){",
+              "delete lookup")
+          rep("records=records.filter(x=>x.id!==id);saveStore();",
+              "records=records.filter(x=>String(x.id)!==String(id));saveStore();if(typeof render==='function')render();",
+              "delete filtering and refresh")
           p.write_text(s)
-          print('Rishta Fixed has its own Dashboard/Saved list; excluded from Renewal; delete lookup uses string-safe IDs.')
+          print('Fixed profiles separated; Saved/Not Shared and Posted/Shared filters added; Mubarakbad uses renewal WhatsApp flow; delete IDs normalized.')
           PY
       - name: Setup Java 21
         uses: actions/setup-java@v4
