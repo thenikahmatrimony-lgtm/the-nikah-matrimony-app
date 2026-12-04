@@ -50,25 +50,19 @@ jobs:
           p.write_text(s)
           print('Expired profiles now appear only in Renewal List and Saved Profiles > Renewal.')
           PY
-      - name: Keep current WhatsApp renewal flow unchanged
+      - name: Remove GPay number from renewal WhatsApp message
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           p=Path('www/index.html')
           s=p.read_text()
-          # Remove only the hard-coded GPay line from the renewal WhatsApp template.
-          start=s.index('window.makeRenewalMessage=function(r){')
-          end=s.index('};window.makeFixedMessage', start)+2
-          block=s[start:end]
-          cleaned,n=re.subn(r"\\\\n\\\\n💳 GPay Number: \\+91 94924 66018\\\\n", r"\\\\n", block)
-          if n==0:
-              cleaned,n=re.subn(r"💳 GPay Number: \\+91 94924 66018", "", block)
-          if n==0 and '94924' in block:
-              raise SystemExit('GPay line found but could not safely remove it')
-          s=s[:start]+cleaned+s[end:]
+          # The payment number is hard-coded in the renewal template, not in Supabase.
+          s,n=re.subn(r'(?:\\\\n)*💳 GPay Number: \\+91 94924 66018(?:\\\\n)*', r'\\\\n', s)
+          if '94924 66018' in s or '9492466018' in s:
+              raise SystemExit('Payment number still present in app source; refusing to build')
           p.write_text(s)
-          print('Renewal WhatsApp message: hard-coded GPay number removed.')
+          print('GPay number removed from app source and renewal message.')
           PY
       - name: Fix Rishta Fixed, mubarakbad and undo controls
         run: |
