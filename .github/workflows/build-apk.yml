@@ -61,8 +61,8 @@ jobs:
           if 'function renewalMessageStatus(r)' not in s:
               if s.count(anchor) != 1: raise SystemExit('Could not locate renewal eligibility helper')
               s = s.replace(anchor, anchor + helper, 1)
-          target = "esc(formatDateIN(r.expiry||r.lastPostedDate))+'</div><div class=\\"actions\\">"
-          replacement = "esc(formatDateIN(r.expiry||r.lastPostedDate))+'</div><div class=\\"meta\\">'+esc(renewalMessageStatus(r))+'</div><div class=\\"actions\\">"
+          target = 'esc(formatDateIN(r.expiry||r.lastPostedDate))+'</div><div class="actions">'
+          replacement = 'esc(formatDateIN(r.expiry||r.lastPostedDate))+'</div><div class="meta">'+esc(renewalMessageStatus(r))+'</div><div class="actions">'
           if 'renewalMessageStatus(r))' not in s:
               if s.count(target) != 1: raise SystemExit('Could not locate renewal expiry display')
               s = s.replace(target, replacement, 1)
