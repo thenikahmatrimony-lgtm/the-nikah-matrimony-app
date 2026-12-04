@@ -115,6 +115,59 @@ jobs:
               "records=records.filter(x=>String(x.id)!==String(id));saveStore();if(typeof render==='function')render();","delete filter")
           p.write_text(s); print('TNM dashboard patch applied.')
           PY
+      - name: Simplify profile lists and permanently fix deletion
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('www/index.html')
+          s=p.read_text()
+
+          # Delete by normalized ID and record a cloud tombstone before syncing.
+          a=s.index('window.del=id=>{')
+          b=s.index(";$('savePrices').onclick=",a)
+          delete_code="""window.del=id=>{const key=String(id);const r=records.find(x=>String(x.id)===key);if(!r)return;if(!confirm('Is profile ko permanently delete karna hai? Ye sabhi admins ke app se delete hoga.'))return;ensureRecordUid(r);const ids=JSON.parse(localStorage.getItem('tnm_deleted_ids')||'[]');ids.push(String(r.recordUid));localStorage.setItem('tnm_deleted_ids',JSON.stringify([...new Set(ids)]));records=records.filter(x=>String(x.id)!==key);saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().then(()=>{if(typeof render==='function')render()}).catch(e=>{console.error('TNM permanent delete sync failed:',e);alert('Delete local app mein hua, lekin cloud sync fail hua. Internet check karke Sync karein.')});};"""
+          s=s[:a]+delete_code+s[b:]
+
+          # Saved Profiles has only Pending and Shared; package/free filters are removed.
+          s,n=re.subn(r'<label>PACKAGES</label><select id="savedPackageSelect">.*?</select>',
+              '<label>PROFILE STATUS</label><select id="savedPackageSelect"><option value="">Select Status</option><option value="pending">PENDING</option><option value="shared">SHARED</option><option value="fixed">RISHTA FIXED</option></select>',s,count=1,flags=re.S)
+          if n!=1: raise SystemExit('Could not replace Saved Profiles package filters')
+          old="let packageRows=matching.filter(r=>!savedPackageFilter||savedPackageFilter==='all'||(savedPackageFilter==='renewal'?isRenewalDue(r):savedPackageFilter==='fixed500'?packageKey(r)==='500'&&r.status==='Rishta Fixed':savedPackageFilter==='old100'?isOld100(r):!isOld100(r)&&packageKey(r)===savedPackageFilter));"
+          new="let packageRows=matching.filter(r=>savedPackageFilter==='pending'?!r.lastPostedDate&&r.status!=='Rishta Fixed':savedPackageFilter==='shared'?!!r.lastPostedDate&&r.status!=='Rishta Fixed':savedPackageFilter==='fixed'?r.status==='Rishta Fixed':false);"
+          if s.count(old)!=1: raise SystemExit('Saved Profiles filter code did not match exactly')
+          s=s.replace(old,new,1)
+          s=s.replace("$('savedMarriageWrap').classList.toggle('hidden',!savedPackageFilter);","$('savedMarriageWrap').classList.add('hidden');",1)
+          old="$('savedCounts').innerHTML=savedPackageFilter?'<b>Total: '+packageRows.length+'</b> | <b>Male: '+packageRows.filter(r=>profileGender(r)==='male').length+'</b> | <b>Female: '+packageRows.filter(r=>profileGender(r)==='female').length+'</b> | <b>1st Marriage: '+packageRows.filter(r=>!isSecondMarriage(r)).length+'</b> | <b>2nd Marriage: '+packageRows.filter(r=>isSecondMarriage(r)).length+'</b>':'Package select karne par counts yahan dikhenge.';"
+          new=" $('savedCounts').innerHTML=savedPackageFilter?'<b>'+({pending:'Pending Profiles',shared:'Shared Profiles',fixed:'Rishta Fixed Profiles'}[savedPackageFilter]||'Profiles')+': '+packageRows.length+'</b>':'Pending ya Shared select karein.';"
+          if s.count(old)!=1: raise SystemExit('Saved Profiles count code did not match exactly')
+          s=s.replace(old,new,1)
+          s=s.replace("'<h3>Matching Profiles ('+marriageRows.length+')</h3>'","'<h3>'+({pending:'Pending Profiles',shared:'Shared Profiles',fixed:'Rishta Fixed'}[savedPackageFilter]||'Profiles')+' ('+marriageRows.length+')</h3>'",1)
+          s=s.replace("'Select ALL PACKAGES or a package to display profiles here.'","'Pending ya Shared select karke profiles dekhein.'",1)
+
+          # Dashboard shows only Total / Shared / Pending. Fixed profiles are separate.
+          a=s.index("$('packageDashboard').innerHTML=")
+          b=s.index("$('price50').value=",a)
+          dashboard="""const activeRecords=records.filter(r=>r.status!=='Rishta Fixed');const sharedRecords=activeRecords.filter(r=>!!r.lastPostedDate);const pendingRecords=activeRecords.filter(r=>!r.lastPostedDate);$('packageDashboard').innerHTML='<div class="row"><div class="panel"><b>Total Profiles</b><h2>'+activeRecords.length+'</h2></div><div class="panel"><b>Shared Profiles</b><h2>'+sharedRecords.length+'</h2></div><div class="panel"><b>Pending Profiles</b><h2>'+pendingRecords.length+'</h2></div></div>';"""
+          s=s[:a]+dashboard+s[b:]
+
+          # Dedicated Fixed list on Dashboard, separate from Pending/Shared.
+          if 'id="fixedDashboard"' not in s:
+              needle='<div id="renewalDashboard"></div></div>'
+              if s.count(needle)!=1: raise SystemExit('Renewal dashboard anchor not found uniquely')
+              s=s.replace(needle,needle+'<div class="panel"><h2>Rishta Fixed List</h2><div id="fixedDashboard"></div></div>',1)
+          needle="let renewalRows=records.filter(isRenewalDue).sort("
+          if s.count(needle)!=1: raise SystemExit('Renewal renderer anchor not found uniquely')
+          fixed_render="""let fixedRows=records.filter(r=>r.status==='Rishta Fixed');$('fixedDashboard').innerHTML=fixedRows.map(r=>'<div class="profile"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+'<div class="actions"><button class="secondary" onclick="openSavedProfile(this.dataset.id)" data-id="'+esc(String(r.id))+'">Open Profile</button><button class="secondary" onclick="undoFixed('+r.id+')">Undo Fixed</button><button class="danger" onclick="del(this.dataset.id)" data-id="'+esc(String(r.id))+'">Delete</button></div></div>').join('')||'<small>Koi Rishta Fixed profile nahi hai.</small>';"""
+          s=s.replace(needle,fixed_render+needle,1)
+
+          # Fixed profiles open in the dedicated Saved Profiles filter.
+          old="savedPackageFilter=isRenewalDue(r)?'renewal':(r.status==='Rishta Fixed'&&packageKey(r)==='500'?'fixed500':(isOld100(r)?'old100':(packageKey(r)||'all')));"
+          new="savedPackageFilter=r.status==='Rishta Fixed'?'fixed':(isRenewalDue(r)?'pending':(r.lastPostedDate?'shared':'pending'));"
+          if s.count(old)==1:s=s.replace(old,new,1)
+          p.write_text(s)
+          print('Permanent delete, Pending/Shared Saved Profiles, dashboard totals and separate Fixed list patched.')
+          PY
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
