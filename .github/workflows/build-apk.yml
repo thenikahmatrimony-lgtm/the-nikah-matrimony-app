@@ -51,7 +51,25 @@ jobs:
           print('Expired profiles now appear only in Renewal List and Saved Profiles > Renewal.')
           PY
       - name: Keep current WhatsApp renewal flow unchanged
-        run: echo 'Building TNM APK with optional source-safe dashboard patches and preserved WhatsApp renewal flow.'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('www/index.html')
+          s=p.read_text()
+          # Remove only the hard-coded GPay line from the renewal WhatsApp template.
+          start=s.index('window.makeRenewalMessage=function(r){')
+          end=s.index('};window.makeFixedMessage', start)+2
+          block=s[start:end]
+          cleaned,n=re.subn(r"\\\\n\\\\n💳 GPay Number: \\+91 94924 66018\\\\n", r"\\\\n", block)
+          if n==0:
+              cleaned,n=re.subn(r"💳 GPay Number: \\+91 94924 66018", "", block)
+          if n==0 and '94924' in block:
+              raise SystemExit('GPay line found but could not safely remove it')
+          s=s[:start]+cleaned+s[end:]
+          p.write_text(s)
+          print('Renewal WhatsApp message: hard-coded GPay number removed.')
+          PY
       - name: Fix Rishta Fixed, mubarakbad and undo controls
         run: |
           python3 - <<'PY'
