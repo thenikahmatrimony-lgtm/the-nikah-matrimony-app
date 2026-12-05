@@ -366,19 +366,7 @@ jobs:
           new="function calcDates(preserveExisting=false){if(preserveExisting&&($('due').value||$('expiry').value))return;let pkg=$('pkg').value,j=$('join').value;if(!j)return;let d=new Date(j+'T12:00:00'),expiry='',due='';if(pkg==='100'){let e=new Date(d);e.setDate(e.getDate()+7);expiry=e.toISOString().slice(0,10);let n=new Date(d);n.setDate(n.getDate()+1);due=n.toISOString().slice(0,10)}else if(pkg==='100legacy'){let n=new Date(d);n.setDate(n.getDate()+3);due=n.toISOString().slice(0,10)}else if(pkg==='300'){let e=new Date(d);e.setMonth(e.getMonth()+3);expiry=e.toISOString().slice(0,10);let n=new Date(d);n.setDate(n.getDate()+2);due=n.toISOString().slice(0,10)}else if(pkg==='500'){let n=new Date(d);n.setDate(n.getDate()+2);due=n.toISOString().slice(0,10)}else{due=''}$('expiry').value=expiry;$('due').value=due}"
           # Retain existing duration rules; this assertion protects against accidental schedule drift.
           once(old,new,"package date calculation")
-          # Dashboard counts: newly saved profiles appear as Pending for every package; a successful share moves them to Shared.
-          if "shared=group.filter(r=>r.status==='Posted'&&r.lastPostedDate&&!isRenewalDue(r)&&r.status!=='Rishta Fixed'),pending=group.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalDue(r)" not in s:
-              once("shared=group.filter(r=>r.status==='Posted'&&r.lastPostedDate&&(!r.due||r.due>today)),pending=group.filter(r=>!['50','free'].includes(pkg)&&!isRenewalDue(r)&&r.status!=='Rishta Fixed'&&r.due&&r.due<=today&&(!r.lastPostedDate||r.due>r.lastPostedDate)&&r.lastPostedDate!==today)",
-                   "shared=group.filter(r=>r.status==='Posted'&&r.lastPostedDate&&!isRenewalDue(r)&&r.status!=='Rishta Fixed'),pending=group.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalDue(r)&&(!r.lastPostedDate||(r.due&&r.due<=today&&r.lastPostedDate!==today)))",
-                   "package pending/shared calculation")
-          else:
-              print("Package Pending/Shared calculation already present; skipping duplicate patch.")
-          once("let pendingBox=['50','free'].includes(pkg)?'':",
-               "let pendingBox='",
-               "pending list visibility")
-          once("(['50','free'].includes(pkg)?'':'<div><span class=\"pill\" role=\"button\"",
-               "('<div><span class=\"pill\" role=\"button\"",
-               "pending dashboard count visibility")
+          # Pending/Shared calculations and visibility are already applied in the earlier dedicated step.
           # Posting schedule: daily = 1 day; alternate days = 2 days; FREE/₹50 have no next posting date.
           old_mark="window.markPosted=id=>{let r=records.find(x=>x.id===id);if(!r)return;let postedOn=todayISO();if(r.lastPostedDate===postedOn)return;r.lastPostedDate=postedOn;r.status='Posted';let cycle={'100':1,'300':2,'500':2};let nextDays=isOld100(r)?3:cycle[packageKey(r)];if(nextDays){let d=new Date(postedOn+'T12:00:00');d.setDate(d.getDate()+nextDays);r.due=d.toISOString().slice(0,10)}else{r.due=''}saveStore();if(typeof render==='function')render();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM posting sync failed:',e.message));alert('Posted ✓'+(r.due?'\\nNext due date: '+r.due:'\\nOne-time posting completed.'))};"
           new_mark="window.markPosted=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;let postedOn=todayISO();if(r.lastPostedDate===postedOn)return;r.lastPostedDate=postedOn;r.status='Posted';let p=packageKey(r),nextDays=p==='100'?1:(p==='300'||p==='500'?2:0);if(nextDays){let d=new Date(postedOn+'T12:00:00');d.setDate(d.getDate()+nextDays);r.due=d.toISOString().slice(0,10)}else{r.due='';if(!r.expiry)r.expiry=postedOn}saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM posting sync failed:',e.message));alert('Posted ✓'+(r.due?'\\nNext due date: '+r.due:'\\nOne-time posting completed.'))};"
