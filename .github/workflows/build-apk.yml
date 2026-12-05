@@ -49,7 +49,7 @@ jobs:
                   document.body.classList.remove('locked');
                   gate.style.display='none';
                   pass.value='';
-                  msg.textContent='Login successful. Pehle Export Backup karein. Data safe hone ke baad hi Sync button dabayein.';
+                  msg.textContent='Login successful. Ab zaroorat par Sync button dabayein.';
                 }catch(error){
                   document.body.classList.add('locked');
                   gate.style.display='flex';
@@ -235,92 +235,6 @@ jobs:
           p.write_text(s)
           print('Pending/Shared includes FREE, ₹50, ₹100, OLD ₹100, ₹300 and ₹500; saved list shows package and status.')
           PY
-
-      - name: Add safe local backup, manual sync and dedicated Rishta Fixed tab
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p=Path('www/index.html')
-          s=p.read_text()
-          def once(old,new,label):
-              global s
-              n=s.count(old)
-              if n!=1: raise SystemExit(f'{label}: expected one match, found {n}')
-              s=s.replace(old,new,1)
-          # Backup is available on the data-bearing phone before any cloud sync.
-          once('<button class="secondary" id="syncNow">Sync</button>',
-               '<button class="secondary" id="backupNow" type="button">Export Backup</button><button class="secondary" id="syncNow">Sync</button>',
-               'backup button')
-          # A real top-level tab, separate from Dashboard and Saved Profiles.
-          once('<button type="button" class="secondary" id="savedProfilesTab">Saved Profiles</button>',
-               '<button type="button" class="secondary" id="savedProfilesTab">Saved Profiles</button><button type="button" class="secondary" id="fixedProfilesTab">Rishta Fixed</button>',
-               'fixed tab button')
-          once('</section></main>',
-               '</section><section id="fixedProfilesPage" class="hidden"><div class="panel"><h2>Rishta Fixed Profiles</h2><div class="meta" id="fixedProfilesCount"></div><div id="fixedProfilesList"></div></div></section></main>',
-               'fixed tab page')
-          # Disable automatic sync after login/startup. User first exports the data-bearing phone.
-          s=s.replace("if(session){setLocked(false);await TNMSupabase.syncNow()}else setLocked(true)",
-                      "if(session){setLocked(false)}else setLocked(true)")
-          s=s.replace("message.textContent='Login successful. Syncing profiles…';\n    try{await api.syncNow();message.textContent='Login successful. Profiles synced.';}\n    catch(syncError){message.textContent='Login successful, lekin sync fail hua: '+(syncError.message||'Sync button dabayein.');}",
-                      "message.textContent='Login successful. Pehle Export Backup karein; phir zaroorat par Sync button dabayein.';")
-          s=s.replace("msg.textContent='Login successful. Syncing profiles…';\n                   try{await api.syncNow();msg.textContent='Login successful. Profiles synced.';}\n                   catch(syncError){msg.textContent='Login successful, lekin sync fail hua: '+(syncError.message||'Sync button dabayein.');}",
-                      "msg.textContent='Login successful. Pehle Export Backup karein; phir zaroorat par Sync button dabayein.';")
-          # Dedicated tab renders all fixed profiles regardless of package.
-          script = r"""
-          <script>
-          (function(){
-            const $=id=>document.getElementById(id);
-            const fixedTab=$('fixedProfilesTab'), fixedPage=$('fixedProfilesPage');
-            if(fixedTab && fixedPage){
-              const originalShowPage=window.showPage;
-              window.showPage=function(page){
-                fixedPage.classList.add('hidden');
-                fixedTab.classList.add('secondary');
-                if(typeof originalShowPage==='function')originalShowPage(page);
-              };
-              fixedTab.addEventListener('click',function(){
-                $('dashboardPage').classList.add('hidden');
-                $('savedProfilesPage').classList.add('hidden');
-                fixedPage.classList.remove('hidden');
-                $('dashboardTab').classList.add('secondary');
-                $('savedProfilesTab').classList.add('secondary');
-                fixedTab.classList.remove('secondary');
-                const rows=records.filter(r=>r.status==='Rishta Fixed').sort((a,b)=>String(b.fixedAt||'').localeCompare(String(a.fixedAt||'')));
-                $('fixedProfilesCount').textContent='Total Rishta Fixed: '+rows.length;
-                $('fixedProfilesList').innerHTML=rows.map(r=>'<div class="profile"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+'<div class="meta">'+esc(r.pkgLabel||r.pkg||'')+' • Fixed: '+esc(formatDateIN(r.fixedAt))+'</div><div class="actions"><button class="secondary" onclick="goToProfile('+Number(r.id)+')">Open Profile</button><button class="secondary" onclick="undoFixed('+Number(r.id)+')">Undo Fixed</button></div></div>').join('')||'<small>Koi Rishta Fixed profile nahi hai.</small>';
-                window.scrollTo(0,0);
-              });
-            }
-            const backup=$('backupNow');
-            if(backup)backup.addEventListener('click',async function(){
-              if(!Array.isArray(records)||records.length===0){alert('Is mobile mein local biodata nahi mil rahe. Backup file nahi bani.');return;}
-              const native=window.TNMNativePlugins;
-              if(!native||!native.Filesystem||!native.Share){alert('Backup service load nahi hui. App ko internet ke saath dobara kholein.');return;}
-              backup.disabled=true;backup.textContent='Preparing…';
-              try{
-                const payload={app:'THE NIKAH MATRIMONY',backupVersion:1,createdAt:new Date().toISOString(),profileCount:records.length,records:records,packagePrices:pkgPrices,deletedIds:JSON.parse(localStorage.getItem('tnm_deleted_ids')||'[]')};
-                const json=JSON.stringify(payload);
-                const stamp=new Date().toISOString().replace(/[:.]/g,'-');
-                const file=await native.Filesystem.writeFile({path:'TNM_Backup_'+stamp+'.json',data:json,directory:native.Directory.Documents,recursive:true});
-                await native.Share.share({title:'THE NIKAH MATRIMONY Backup',text:'TNM biodata backup — '+records.length+' profiles. Is file ko Google Drive ya kisi safe jagah par save karein.',files:[file.uri],dialogTitle:'Save TNM Backup'});
-                alert('Backup file tayyar hai. Share menu mein Google Drive ya Save to Files choose karein. Profiles: '+records.length);
-              }catch(e){alert('Backup export fail hua: '+(e&&e.message?e.message:'Unknown error')+'. Data app se delete nahi hua.');}
-              finally{backup.disabled=false;backup.textContent='Export Backup';}
-            });
-          })();
-          </script>
-          """
-          if 'id="backupNow"' not in s or 'id="fixedProfilesTab"' not in s:
-              raise SystemExit('Required backup/fixed-tab controls missing after insertion')
-          if 'TNM_Backup_' not in s:
-              pos=s.lower().rfind('</body>')
-              if pos<0: raise SystemExit('Could not find body end for backup/fixed-tab logic')
-              s=s[:pos]+script+s[pos:]
-          p.write_text(s)
-          print('Safe backup export, manual-only sync and a separate Rishta Fixed tab added.')
-          PY
-
 
       - name: Make manual Sync visible and show exact result
         run: |
