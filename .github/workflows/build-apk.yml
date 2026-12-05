@@ -166,22 +166,19 @@ jobs:
           import re
           p = Path('www/index.html')
           s = p.read_text()
-          # Remove the GPay number from the renewal message, even if earlier cleanup missed it.
           s, _ = re.subn(r'💳\s*GPay Number:\s*\+91\s*94924\s*66018', '', s, count=1)
           old_open = """window.open('https://wa.me/'+digits+'?text='+encodeURIComponent(msg),'_blank')};window.sendRenewalMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeRenewalMessage(r),true)};"""
           new_open = """const opened=window.open('https://wa.me/'+digits+'?text='+encodeURIComponent(msg),'_blank');return !!opened};window.sendRenewalMessage=async function(id){let r=records.find(x=>String(x.id)===String(id));if(!r)return;if(r.renewalMessageOpenedAt&&!confirm('Renewal message pehle WhatsApp mein open kiya gaya tha. Kya aap dobara bhejna chahte hain?'))return;let opened=window.sendTnmWhatsApp(r,makeRenewalMessage(r),false);if(!opened){alert('WhatsApp open nahi hua. Dobara koshish karein.');return;}r.renewalMessageOpenedAt=new Date().toISOString();r.renewalMessageStatus='WhatsApp opened';saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked')){try{await window.TNMSupabase.syncNow()}catch(e){console.warn('TNM renewal-message marker sync failed:',e.message);alert('WhatsApp khul gaya, lekin marker cloud sync nahi hua. Internet check karke Sync karein.')}}};"""
-          n = s.count(old_open)
-          if n != 1:
-              raise SystemExit(f'Renewal sender anchor expected once, found {n}')
+          if s.count(old_open) != 1:
+              raise SystemExit(f'Renewal sender anchor expected once, found {s.count(old_open)}')
           s = s.replace(old_open, new_open, 1)
           old_button = """onclick="sendRenewalMessage('+r.id+')">WhatsApp Renewal Message</button>"""
-          new_button = """onclick="sendRenewalMessage('+r.id+')">'+(r.renewalMessageOpenedAt?'WhatsApp Opened ✓':'WhatsApp Renewal Message')+'</button>'+(r.renewalMessageOpenedAt?'<small>WhatsApp opened: '+esc(new Date(r.renewalMessageOpenedAt).toLocaleString('en-IN'))+'</small>':'')
-          n = s.count(old_button)
-          if n != 1:
-              raise SystemExit(f'Renewal button anchor expected once, found {n}')
+          new_button = """onclick="sendRenewalMessage('+r.id+')">'+(r.renewalMessageOpenedAt?'WhatsApp Opened ✓':'WhatsApp Renewal Message')+'</button>'+(r.renewalMessageOpenedAt?'<small>WhatsApp opened: '+esc(new Date(r.renewalMessageOpenedAt).toLocaleString('en-IN'))+'</small>':'')"""
+          if s.count(old_button) != 1:
+              raise SystemExit(f'Renewal button anchor expected once, found {s.count(old_button)}')
           s = s.replace(old_button, new_button, 1)
           p.write_text(s)
-          print('Renewal WhatsApp open marker, timestamp, resend confirmation, registered-number routing and cloud sync added.')
+          print('Renewal WhatsApp opening marker, timestamp, resend confirmation and cloud sync added.')
           PY
       - name: Setup Java 21
         uses: actions/setup-java@v4
