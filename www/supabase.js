@@ -18,7 +18,7 @@ const saveDeletedIds = ids => localStorage.setItem('tnm_deleted_ids', JSON.strin
 const legacyUid = r => { const v = String(r.bio || '') + '|' + String(r.registeredMobile || '') + '|' + String(r.join || '') + '|' + String(r.pkg || ''); let h = 2166136261; for (let i = 0; i < v.length; i++) h = Math.imul(h ^ v.charCodeAt(i), 16777619); return 'legacy-' + encodeURIComponent(String(r.shortId || r.id || 'unknown')) + '-' + String(r.id ?? 'unknown') + '-' + (h >>> 0).toString(36); };
 const ensureUid = r => ({ ...r, recordUid: r.recordUid || legacyUid(r) });
 const profileKey = r => String(r.recordUid || legacyUid(r));
-const isUid = id => /^(tnm-|legacy-)/.test(String(id || ''));
+const isUid = id => /^(tnm-|legacy-|TNMF|TNMM|TNM)/i.test(String(id || ''));
 const dataUrlParts = value => {
   const match = /^data:(image\/[\w.+-]+);base64,(.+)$/s.exec(value || '');
   if (!match) throw new Error('A saved profile photo has an unsupported format.');
