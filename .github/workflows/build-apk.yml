@@ -367,9 +367,12 @@ jobs:
           # Retain existing duration rules; this assertion protects against accidental schedule drift.
           once(old,new,"package date calculation")
           # Dashboard counts: newly saved profiles appear as Pending for every package; a successful share moves them to Shared.
-          once("shared=group.filter(r=>r.status==='Posted'&&r.lastPostedDate&&(!r.due||r.due>today)),pending=group.filter(r=>!['50','free'].includes(pkg)&&!isRenewalDue(r)&&r.status!=='Rishta Fixed'&&r.due&&r.due<=today&&(!r.lastPostedDate||r.due>r.lastPostedDate)&&r.lastPostedDate!==today)",
-               "shared=group.filter(r=>r.status==='Posted'&&r.lastPostedDate&&!isRenewalDue(r)&&r.status!=='Rishta Fixed'),pending=group.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalDue(r)&&(!r.lastPostedDate||(r.due&&r.due<=today&&r.lastPostedDate!==today)))",
-               "package pending/shared calculation")
+          if "shared=group.filter(r=>r.status==='Posted'&&r.lastPostedDate&&!isRenewalDue(r)&&r.status!=='Rishta Fixed'),pending=group.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalDue(r)" not in s:
+              once("shared=group.filter(r=>r.status==='Posted'&&r.lastPostedDate&&(!r.due||r.due>today)),pending=group.filter(r=>!['50','free'].includes(pkg)&&!isRenewalDue(r)&&r.status!=='Rishta Fixed'&&r.due&&r.due<=today&&(!r.lastPostedDate||r.due>r.lastPostedDate)&&r.lastPostedDate!==today)",
+                   "shared=group.filter(r=>r.status==='Posted'&&r.lastPostedDate&&!isRenewalDue(r)&&r.status!=='Rishta Fixed'),pending=group.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalDue(r)&&(!r.lastPostedDate||(r.due&&r.due<=today&&r.lastPostedDate!==today)))",
+                   "package pending/shared calculation")
+          else:
+              print("Package Pending/Shared calculation already present; skipping duplicate patch.")
           once("let pendingBox=['50','free'].includes(pkg)?'':",
                "let pendingBox='",
                "pending list visibility")
