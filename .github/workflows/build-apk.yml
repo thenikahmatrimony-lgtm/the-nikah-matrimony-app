@@ -16,6 +16,61 @@ jobs:
         uses: actions/checkout@v4
       - name: Restore uploaded TNM FINAL app screen and features
         run: base64 -d tnm-uploaded-index.gz.b64 | gzip -dc > www/index.html
+      - name: Install standalone WebView login handler after restoring app screen
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('www/index.html')
+          s=p.read_text()
+          fix = r"""
+          <script>
+          (function(){
+            function installTNMLogin(){
+              var b=document.getElementById('loginNow');
+              var pass=document.getElementById('loginPass');
+              var msg=document.getElementById('loginMessage');
+              var gate=document.getElementById('loginGate');
+              if(!b||!pass||!msg||!gate)return false;
+              b.type='button';
+              b.onclick=null;
+              b.addEventListener('click',async function(ev){
+                ev.preventDefault();
+                if(b.disabled)return;
+                b.disabled=true;
+                msg.textContent='Signing in…';
+                try{
+                  var api=window.TNMSupabase;
+                  if(!api||typeof api.login!=='function')throw new Error('Login service load nahi hui. App band karke dobara kholein.');
+                  await Promise.race([
+                    api.ready(),
+                    new Promise(function(_,reject){setTimeout(function(){reject(new Error('Login service response nahi de rahi. Internet check karein.'));},15000);})
+                  ]);
+                  await api.login('thenikahmatrimony',pass.value);
+                  document.body.classList.remove('locked');
+                  gate.style.display='none';
+                  pass.value='';
+                  msg.textContent='Login successful. Syncing profiles…';
+                  try{await api.syncNow();msg.textContent='Login successful. Profiles synced.';}
+                  catch(syncError){msg.textContent='Login successful, lekin sync fail hua: '+(syncError.message||'Sync button dabayein.');}
+                }catch(error){
+                  document.body.classList.add('locked');
+                  gate.style.display='flex';
+                  msg.textContent=error&&error.message?error.message:'Login failed. Internet aur password check karein.';
+                }finally{b.disabled=false;}
+              },false);
+              pass.addEventListener('keydown',function(ev){if(ev.key==='Enter')b.click();});
+              return true;
+            }
+            if(!installTNMLogin())document.addEventListener('DOMContentLoaded',installTNMLogin,{once:true});
+          })();
+          </script>
+          """
+          if 'Install standalone WebView login handler' not in s:
+              pos=s.lower().rfind('</body>')
+              if pos < 0: raise SystemExit('Could not find </body> in restored index.html')
+              s=s[:pos]+fix+s[pos:]
+              p.write_text(s)
+          PY
       - name: Move expired profiles exclusively into Renewal
         run: |
           python3 - <<'PY'
