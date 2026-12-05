@@ -77,6 +77,64 @@ jobs:
               s=s[:pos]+fix+s[pos:]
               p.write_text(s)
           PY
+      - name: Force Sync button click handling and visible feedback
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('www/index.html')
+          s=p.read_text()
+          patch = r"""
+          <script>
+          (function(){
+            if(window.__TNM_SYNC_CLICK_GUARD__) return;
+            window.__TNM_SYNC_CLICK_GUARD__=true;
+            document.addEventListener('click', async function(ev){
+              var target=ev.target;
+              var button=target && target.closest ? target.closest('#syncNow') : null;
+              if(!button) return;
+              ev.preventDefault();
+              ev.stopPropagation();
+              ev.stopImmediatePropagation();
+              var status=document.getElementById('syncStatus');
+              if(!status){
+                status=document.createElement('small');
+                status.id='syncStatus';
+                status.style.cssText='display:block;width:100%;color:#7a1b2b;margin:8px 0;font-weight:600';
+                var header=document.querySelector('.headerActions');
+                if(header) header.after(status);
+                else button.insertAdjacentElement('afterend',status);
+              }
+              var api=window.TNMSupabase;
+              button.disabled=true;
+              button.textContent='Syncing…';
+              status.textContent='Sync button active. Cloud connection check ho raha hai…';
+              try{
+                if(!api || typeof api.syncNow!=='function') throw new Error('Sync service load nahi hui. App ko band karke dobara kholein.');
+                await api.ready();
+                var count=await api.syncNow();
+                if(typeof window.render==='function') window.render();
+                button.textContent='Synced ✓';
+                status.textContent='Sync successful — '+count+' saved profiles loaded.';
+              }catch(error){
+                button.textContent='Sync';
+                status.textContent='SYNC FAILED: '+(error && error.message ? error.message : 'Unknown error');
+                alert('THE NIKAH MATRIMONY Sync failed: '+(error && error.message ? error.message : 'Unknown error'));
+                console.error('TNM manual sync error:',error);
+              }finally{
+                button.disabled=false;
+              }
+            }, true);
+          })();
+          </script>
+          """
+          if 'TNM_SYNC_CLICK_GUARD' not in s:
+              pos=s.lower().rfind('</body>')
+              if pos < 0: raise SystemExit('Could not find </body> in app screen')
+              s=s[:pos]+patch+s[pos:]
+              p.write_text(s)
+          print('Capture-phase Sync handler installed.')
+          PY
+
       - name: Move expired profiles exclusively into Renewal
         run: |
           python3 - <<'PY'
