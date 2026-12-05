@@ -49,7 +49,15 @@ jobs:
                   document.body.classList.remove('locked');
                   gate.style.display='none';
                   pass.value='';
-                  msg.textContent='Login successful. Ab zaroorat par Sync button dabayein.';
+                  msg.textContent='Login successful. Profiles syncing…';
+                  try {
+                    const count = await api.syncNow();
+                    if(typeof window.render==='function')window.render();
+                    msg.textContent='Login successful. '+count+' profiles synced.';
+                  } catch(syncError) {
+                    msg.textContent='Login successful, lekin Sync fail hua: '+(syncError&&syncError.message?syncError.message:'Unknown error');
+                    console.error('TNM login sync failed:',syncError);
+                  }
                 }catch(error){
                   document.body.classList.add('locked');
                   gate.style.display='flex';
