@@ -16,6 +16,21 @@ jobs:
         uses: actions/checkout@v4
       - name: Restore uploaded TNM FINAL app screen and features
         run: base64 -d tnm-uploaded-index.gz.b64 | gzip -dc > www/index.html
+      - name: Fix pending dashboard template quoting
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('www/index.html')
+          s=p.read_text()
+          pattern=r"let pendingBox=.*?;return '<div class=\\"profile\\"><h3>'\+pkgNames\[pkg\]"
+          replacement="""let pendingBox=`<div><b role="button" tabindex="0" style="cursor:pointer" onclick="togglePending('${pkg}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togglePending('${pkg}') }">Pending Profiles (${pending.length}) ${expandedPending[pkg]?'▲':'▼'}</b>${expandedPending[pkg]?list(pending):''}</div>`;return '<div class="profile"><h3>'+pkgNames[pkg]"""
+          s,n=re.subn(pattern,lambda m: replacement,s,count=1)
+          if n!=1:
+              raise SystemExit(f'Pending dashboard template anchor not found uniquely: {n}; refusing to build broken screen')
+          p.write_text(s)
+          print('Pending dashboard click-handler quoting fixed in restored app screen.')
+          PY
       - name: Install standalone WebView login handler after restoring app screen
         run: |
           python3 - <<'PY'
