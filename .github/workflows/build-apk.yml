@@ -358,7 +358,7 @@ jobs:
           # All package types become renewal-eligible only when their validity / one-time share expires.
           # Define the expiry predicate against the restored app's actual helper names.
           # The earlier patch step creates renewalEligible; include FREE and every paid package.
-          once("function isRenewalRecord(r){return renewalEligible(r)}",
+          once("function isRenewalRecord(r){return r.status==='Rishta Fixed'||renewalEligible(r)}",
                "function isRenewalRecord(r){return renewalEligible(r)}function isRenewalDue(r){return r.status!=='Rishta Fixed'&&isShareExpired(r)}",
                "renewal eligibility helper")
           # Exact corrected schedule: FREE and ₹50 one-time; ₹100 daily; ₹300/₹500 alternate days.
