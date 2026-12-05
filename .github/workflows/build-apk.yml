@@ -343,6 +343,60 @@ jobs:
           PY
 
 
+      - name: Apply final TNM package schedule and renewal workflow
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('www/index.html')
+          s=p.read_text()
+          def once(old,new,label):
+              global s
+              n=s.count(old)
+              if n!=1: raise SystemExit(f'{label}: expected one match, found {n}')
+              s=s.replace(old,new,1)
+          # All package types become renewal-eligible only when their validity / one-time share expires.
+          once("function isRenewalDue(r){return r.status!=='Rishta Fixed'&&['50','100','300'].includes(packageKey(r))&&isShareExpired(r)}",
+               "function isRenewalDue(r){return r.status!=='Rishta Fixed'&&isShareExpired(r)}",
+               "renewal eligibility")
+          # Exact corrected schedule: FREE and ₹50 one-time; ₹100 daily; ₹300/₹500 alternate days.
+          old="function calcDates(preserveExisting=false){if(preserveExisting&&($('due').value||$('expiry').value))return;let pkg=$('pkg').value,j=$('join').value;if(!j)return;let d=new Date(j+'T12:00:00'),expiry='',due='';if(pkg==='100'){let e=new Date(d);e.setDate(e.getDate()+7);expiry=e.toISOString().slice(0,10);let n=new Date(d);n.setDate(n.getDate()+1);due=n.toISOString().slice(0,10)}else if(pkg==='100legacy'){let n=new Date(d);n.setDate(n.getDate()+3);due=n.toISOString().slice(0,10)}else if(pkg==='300'){let e=new Date(d);e.setMonth(e.getMonth()+3);expiry=e.toISOString().slice(0,10);let n=new Date(d);n.setDate(n.getDate()+2);due=n.toISOString().slice(0,10)}else if(pkg==='500'){let n=new Date(d);n.setDate(n.getDate()+2);due=n.toISOString().slice(0,10)}else{due=''}$('expiry').value=expiry;$('due').value=due}"
+          new="function calcDates(preserveExisting=false){if(preserveExisting&&($('due').value||$('expiry').value))return;let pkg=$('pkg').value,j=$('join').value;if(!j)return;let d=new Date(j+'T12:00:00'),expiry='',due='';if(pkg==='100'){let e=new Date(d);e.setDate(e.getDate()+7);expiry=e.toISOString().slice(0,10);let n=new Date(d);n.setDate(n.getDate()+1);due=n.toISOString().slice(0,10)}else if(pkg==='100legacy'){let n=new Date(d);n.setDate(n.getDate()+3);due=n.toISOString().slice(0,10)}else if(pkg==='300'){let e=new Date(d);e.setMonth(e.getMonth()+3);expiry=e.toISOString().slice(0,10);let n=new Date(d);n.setDate(n.getDate()+2);due=n.toISOString().slice(0,10)}else if(pkg==='500'){let n=new Date(d);n.setDate(n.getDate()+2);due=n.toISOString().slice(0,10)}else{due=''}$('expiry').value=expiry;$('due').value=due}"
+          # Retain existing duration rules; this assertion protects against accidental schedule drift.
+          once(old,new,"package date calculation")
+          # Dashboard counts: newly saved profiles appear as Pending for every package; a successful share moves them to Shared.
+          once("shared=group.filter(r=>r.status==='Posted'&&r.lastPostedDate&&(!r.due||r.due>today)),pending=group.filter(r=>!['50','free'].includes(pkg)&&!isRenewalDue(r)&&r.status!=='Rishta Fixed'&&r.due&&r.due<=today&&(!r.lastPostedDate||r.due>r.lastPostedDate)&&r.lastPostedDate!==today)",
+               "shared=group.filter(r=>r.status==='Posted'&&r.lastPostedDate&&!isRenewalDue(r)&&r.status!=='Rishta Fixed'),pending=group.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalDue(r)&&(!r.lastPostedDate||(r.due&&r.due<=today&&r.lastPostedDate!==today)))",
+               "package pending/shared calculation")
+          once("let pendingBox=['50','free'].includes(pkg)?'':",
+               "let pendingBox='",
+               "pending list visibility")
+          once("(['50','free'].includes(pkg)?'':'<div><span class=\"pill\" role=\"button\"",
+               "('<div><span class=\"pill\" role=\"button\"",
+               "pending dashboard count visibility")
+          # Posting schedule: daily = 1 day; alternate days = 2 days; FREE/₹50 have no next posting date.
+          old_mark="window.markPosted=id=>{let r=records.find(x=>x.id===id);if(!r)return;let postedOn=todayISO();if(r.lastPostedDate===postedOn)return;r.lastPostedDate=postedOn;r.status='Posted';let cycle={'100':1,'300':2,'500':2};let nextDays=isOld100(r)?3:cycle[packageKey(r)];if(nextDays){let d=new Date(postedOn+'T12:00:00');d.setDate(d.getDate()+nextDays);r.due=d.toISOString().slice(0,10)}else{r.due=''}saveStore();if(typeof render==='function')render();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM posting sync failed:',e.message));alert('Posted ✓'+(r.due?'\\nNext due date: '+r.due:'\\nOne-time posting completed.'))};"
+          new_mark="window.markPosted=id=>{let r=records.find(x=>String(x.id)===String(id));if(!r)return;let postedOn=todayISO();if(r.lastPostedDate===postedOn)return;r.lastPostedDate=postedOn;r.status='Posted';let p=packageKey(r),nextDays=p==='100'?1:(p==='300'||p==='500'?2:0);if(nextDays){let d=new Date(postedOn+'T12:00:00');d.setDate(d.getDate()+nextDays);r.due=d.toISOString().slice(0,10)}else{r.due='';if(!r.expiry)r.expiry=postedOn}saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM posting sync failed:',e.message));alert('Posted ✓'+(r.due?'\\nNext due date: '+r.due:'\\nOne-time posting completed.'))};"
+          once(old_mark,new_mark,"successful share status and next due date")
+          # Use the requested renewal message and allow a one-time manual Sent confirmation after returning from WhatsApp.
+          a=s.index("window.makeRenewalMessage=function(r){")
+          b=s.index("};window.makeFixedMessage=",a)+2
+          renewal="window.makeRenewalMessage=function(r){let p=packageKey(r),plan=p==='free'?'FREE – One-Time Only':p==='50'?'₹50 – One-Time Only':p==='100'?'₹100 – Daily':p==='300'?'₹300 – Alternate Days':p==='500'?'₹500 – Alternate Days':(r.pkgLabel||r.package||r.pkg||'');return 'Assalamu Alaikum.\\n\\nAapka THE NIKAH MATRIMONY biodata (Profile ID: '+(r.shortId||r.id)+') ki posting validity khatam ho gayi hai.\\n\\nPackage: '+plan+'\\nExpiry: '+formatDateIN(r.expiry||r.lastPostedDate)+'\\n\\nAgar aap dobara biodata posting jari rakhna chahte hain.payment kare\\n\\nPayment ke baad screenshot isi WhatsApp par bhej dein. Payment confirm hone ke baad aapka package renew karke posting dobara shuru kar di jayegi.\\n\\nJazakAllah Khair.\\n\\nTHE NIKAH MATRIMONY'};"
+          s=s[:a]+renewal+s[b:]
+          once("window.sendRenewalMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(r)sendTnmWhatsApp(r,makeRenewalMessage(r),true)};",
+               "window.sendRenewalMessage=function(id){let r=records.find(x=>String(x.id)===String(id));if(!r||r.renewalMessageSent){alert('Renewal message pehle hi Sent mark ho chuka hai.');return;}sendTnmWhatsApp(r,makeRenewalMessage(r),true);setTimeout(function(){if(confirm('Kya aapne WhatsApp par renewal message bhej diya? OK dabane par Sent mark ho jayega.')){r.renewalMessageSent=true;r.renewalMessageSentAt=todayISO();saveStore();if(window.TNMSupabase&&!document.body.classList.contains('locked'))window.TNMSupabase.syncNow().catch(e=>console.warn('TNM renewal Sent sync failed:',e.message));}},1200)};",
+               "renewal message sent state")
+          # Renewal list is grouped by package; expired profiles are excluded from package totals and shown only here.
+          pat=r"let renewalRows=records\.filter\(isRenewalDue\)\.sort\([\s\S]*?\);\$\('renewalDashboard'\)\.innerHTML=[\s\S]*?;let q="
+          repl="""let renewalRows=records.filter(isRenewalDue).sort((a,b)=>String(a.expiry||a.lastPostedDate||'').localeCompare(String(b.expiry||b.lastPostedDate||'')));let renewalGroups=['free','50','100','300','500'].map(pkg=>({pkg,rows:renewalRows.filter(r=>packageKey(r)===pkg)})).filter(g=>g.rows.length);$('renewalDashboard').innerHTML=renewalGroups.map(g=>'<div class="profile"><h3>'+esc(pkgNames[g.pkg]||g.pkg)+'</h3>'+g.rows.map(r=>'<div class="profile"><b>'+esc(r.shortId||r.id)+'</b> — '+esc(extractName(r.bio)||'Name not found')+'<div class="meta">'+esc(r.pkgLabel||r.package||pkgNames[g.pkg]||g.pkg)+' • Expiry: '+esc(formatDateIN(r.expiry||r.lastPostedDate))+' • Renewal message: '+(r.renewalMessageSent?'Sent':'Not Sent')+'</div><div class="actions"><button class="secondary" onclick="goToProfile('+Number(r.id)+')">Open Profile</button>'+(r.renewalMessageSent?'<button class="secondary" disabled>Sent</button>':'<button class="secondary" onclick="sendRenewalMessage('+Number(r.id)+')">WhatsApp Renewal Message</button>')+'</div></div>').join('')+'</div>').join('')||'<small>Koi renewal pending nahi hai.</small>';let q="""
+          s,n=re.subn(pat,repl,s,count=1)
+          if n!=1: raise SystemExit(f'renewal list renderer anchor: expected one match, found {n}')
+          # Ensure expired and fixed records cannot leak into package dashboard lists or search results.
+          s=s.replace("let group=records.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalRecord(r)&&(pkg==='old100'?isOld100(r):(!isOld100(r)&&packageKey(r)===pkg))",
+                      "let group=records.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalDue(r)&&(pkg==='old100'?isOld100(r):(!isOld100(r)&&packageKey(r)===pkg))",1)
+          p.write_text(s)
+          print('TNM final package schedule, all-package Renewal grouping, Pending/Shared separation and WhatsApp Sent confirmation applied.')
+          PY
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
