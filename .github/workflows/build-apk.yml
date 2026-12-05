@@ -303,7 +303,8 @@ jobs:
           s,n=re.subn(r"pending=group\.filter\(r=>.*?\);let list=", "pending=group.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalDue(r)&&(!r.lastPostedDate||(r.due&&r.due<=today&&r.lastPostedDate!==today)));let list=", s, count=1)
           if n!=1: raise SystemExit(f'Pending calculation anchor not found uniquely: {n}')
           # Pending box is already visible for every package in the restored screen.
-          s,n=re.subn(r"\\+\\(\\['50','free'\\]\\.includes\\(pkg\\)\\?'':", "+(", s, count=1)
+          # Optional package-label markup varies between restored app versions; skip brittle regex.
+n=0
           if n==0: print('Pending count is already visible or markup differs; leaving existing count markup unchanged.')
           old="(profileGender(r)==='male'?'MALE':profileGender(r)==='female'?'FEMALE':'UNKNOWN')+' • '+esc(isOld100(r)?'OLD RISHTA FIX':(r.pkgLabel||r.package||''))"
           new="(profileGender(r)==='male'?'MALE':profileGender(r)==='female'?'FEMALE':'UNKNOWN')+' • '+esc(isOld100(r)?'OLD ₹100 – Until Rishta Fixed':(r.pkgLabel||r.package||''))+' • '+esc(r.lastPostedDate?'SHARED':'PENDING')"
