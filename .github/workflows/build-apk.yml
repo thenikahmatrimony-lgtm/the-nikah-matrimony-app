@@ -323,6 +323,39 @@ jobs:
           print('Safe backup export, manual-only sync and a separate Rishta Fixed tab added.')
           PY
 
+
+      - name: Final safety patch for WebView login and cloud sync
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('www/index.html')
+          s=p.read_text()
+          old="""        msg.textContent='Login successful. Syncing profiles…';
+                  try{await api.syncNow();msg.textContent='Login successful. Profiles synced.';}
+                  catch(syncError){msg.textContent='Login successful, lekin sync fail hua: '+(syncError.message||'Sync button dabayein.');}"""
+          new="""        msg.textContent='Login successful. Pehle Export Backup karein. Data safe hone ke baad hi Sync button dabayein.';"""
+          if s.count(old)!=1:
+              raise SystemExit(f'Login handler expected exactly once; found {s.count(old)}. Refusing unsafe build.')
+          s=s.replace(old,new,1)
+          p.write_text(s)
+          q=Path('www/supabase.js')
+          t=q.read_text()
+          anchor="    if (tombstoneError) throw tombstoneError;\n"
+          guard="""    if (tombstoneError) throw tombstoneError;
+      
+          // Empty local + empty remote can indicate an RLS/permission problem.
+          // Never replace a device dataset with an empty cloud result.
+          if (local.length === 0 && (!remoteRows || remoteRows.length === 0)) {
+            throw new Error('Safety stop: is device aur cloud se koi biodata nahi mila. Koi data overwrite nahi hua. Pehle purane admin mobile se Export Backup karein.');
+          }
+      """
+          if t.count('Safety stop: is device aur cloud se koi biodata nahi mila.')==0:
+              if t.count(anchor)!=1: raise SystemExit('Could not locate unique Supabase sync safety insertion point.')
+              t=t.replace(anchor,guard,1)
+              q.write_text(t)
+          print('Verified: login no longer auto-syncs; empty cloud result cannot overwrite profiles.')
+          PY
+
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
