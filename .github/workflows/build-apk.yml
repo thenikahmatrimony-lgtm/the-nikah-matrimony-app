@@ -300,7 +300,7 @@ jobs:
           import re
           p=Path('www/index.html')
           s=p.read_text()
-          s,n=re.subn(r"pending=group\\.filter\\(r=>.*?\\);let list=", "pending=group.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalDue(r)&&(!r.lastPostedDate||(r.due&&r.due<=today&&r.lastPostedDate!==today)));let list=", s, count=1)
+          s,n=re.subn(r"pending=group\.filter\(r=>.*?\);let list=", "pending=group.filter(r=>r.status!=='Rishta Fixed'&&!isRenewalDue(r)&&(!r.lastPostedDate||(r.due&&r.due<=today&&r.lastPostedDate!==today)));let list=", s, count=1)
           if n!=1: raise SystemExit(f'Pending calculation anchor not found uniquely: {n}')
           # Pending box is already visible for every package in the restored screen.
           s,n=re.subn(r"\\+\\(\\['50','free'\\]\\.includes\\(pkg\\)\\?'':", "+(", s, count=1)
