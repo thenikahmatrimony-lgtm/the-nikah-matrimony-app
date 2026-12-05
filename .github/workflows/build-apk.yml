@@ -322,6 +322,25 @@ jobs:
           PY
 
 
+      - name: Make manual Sync visible and show exact result
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('www/index.html')
+          s=p.read_text()
+          old="try{await TNMSupabase.ready();const session=await TNMSupabase.getSession();if(session){setLocked(false);await TNMSupabase.syncNow()}else setLocked(true)}catch(e){setLocked(true);report(e.message||'Supabase setup required.')}"
+          new="try{await TNMSupabase.ready();const session=await TNMSupabase.getSession();if(session){setLocked(false)}else setLocked(true)}catch(e){setLocked(true);report(e.message||'Supabase setup required.')}"
+          if s.count(old)!=1: raise SystemExit('Could not safely disable startup auto-sync')
+          s=s.replace(old,new,1)
+          old="$('syncNow').onclick=async()=>{try{$('syncNow').disabled=true;$('syncNow').textContent='Syncing…';await TNMSupabase.syncNow();$('syncNow').textContent='Synced ✓'}catch(e){alert('Sync failed: '+e.message);$('syncNow').textContent='Sync'}finally{$('syncNow').disabled=false}};"
+          new="const syncStatus=document.createElement('small');syncStatus.id='syncStatus';syncStatus.style.cssText='display:block;width:100%;color:#fff;margin-top:6px';document.querySelector('.headerActions').after(syncStatus);$('syncNow').onclick=async()=>{const b=$('syncNow');try{b.disabled=true;b.textContent='Syncing…';syncStatus.textContent='Cloud se data check ho raha hai…';const count=await TNMSupabase.syncNow();b.textContent='Synced ✓';syncStatus.textContent='Sync successful. Total profiles: '+count; if(typeof render==='function')render();}catch(e){b.textContent='Sync';syncStatus.textContent='SYNC FAILED: '+(e&&e.message?e.message:'Unknown error');alert('Sync failed: '+(e&&e.message?e.message:'Unknown error'));}finally{b.disabled=false}};"
+          if s.count(old)!=1: raise SystemExit('Could not safely replace Sync button handler')
+          s=s.replace(old,new,1)
+          p.write_text(s)
+          print('Startup sync disabled; manual Sync now reports profile count or exact error on screen.')
+          PY
+
+
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
