@@ -132,6 +132,12 @@ export async function syncNow() {
     if (fetchError) throw fetchError;
     if (tombstoneError) throw tombstoneError;
 
+    // Safety stop: an empty device plus an empty SELECT can mean RLS returned no visible rows.
+    // Never interpret that combination as a genuine empty account or write/apply an empty dataset.
+    if (local.length === 0 && (!remoteRows || remoteRows.length === 0)) {
+      throw new Error('Safety stop: is device aur cloud se koi biodata nahi mila. Koi data overwrite nahi hua. Pehle purane admin mobile se Export Backup karein.');
+    }
+
     // Migrate legacy rows away from visible Profile IDs. Old tombstones are
     // intentionally ignored because a short ID may belong to multiple records.
     const remoteMap = new Map();
