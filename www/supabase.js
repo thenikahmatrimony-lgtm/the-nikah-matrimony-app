@@ -138,12 +138,23 @@ export async function syncNow() {
       throw new Error('Safety stop: is device aur cloud se koi biodata nahi mila. Koi data overwrite nahi hua. Pehle purane admin mobile se Export Backup karein.');
     }
 
-    // Migrate legacy rows away from visible Profile IDs. Old tombstones are
-    // intentionally ignored because a short ID may belong to multiple records.
+    // Canonical tombstones always win. Local and remote copies must never
+    // resurrect a profile after any admin has permanently deleted it.
+    const tombstoneMap = new Map((tombstoneRows || [])
+      .filter(row => isUid(row.profile_id))
+      .map(row => [String(row.profile_id), row]));
+    for (const uid of deleted) tombstoneMap.set(String(uid), { profile_id: String(uid), pending: true });
+
+    // Migrate legacy rows only when their canonical record is not deleted.
     const remoteMap = new Map();
     for (const row of (remoteRows || [])) {
       const record = ensureUid(row.data || { id: row.profile_id, shortId: row.profile_id, photos: [] });
       const uid = profileKey(record);
+      if (tombstoneMap.has(uid)) {
+        const { error } = await supabase.from('tnm_profiles').delete().eq('profile_id', row.profile_id);
+        if (error) throw error;
+        continue;
+      }
       const normalized = { ...row, profile_id: uid, data: record };
       const existing = remoteMap.get(uid);
       const existingTime = existing ? Number(existing.data?.updatedAt || new Date(existing.updated_at).getTime() || 0) : 0;
@@ -161,23 +172,12 @@ export async function syncNow() {
       }
     }
 
-    const tombstoneMap = new Map((tombstoneRows || [])
-      .filter(row => isUid(row.profile_id))
-      .map(row => [row.profile_id, row]));
     const localMap = new Map(local.map(record => [profileKey(record), record]));
     const merged = new Map();
 
     for (const [uid, record] of localMap) {
-      const tombstone = tombstoneMap.get(uid);
+      if (tombstoneMap.has(uid)) continue;
       const localTime = Number(record.updatedAt || 0);
-      const deletedTime = tombstone ? (Date.parse(tombstone.deleted_at || '') || 0) : 0;
-      if (tombstone && deletedTime >= localTime) continue;
-      if (tombstone && localTime > deletedTime) {
-        const { error } = await supabase.from('tnm_deleted_profiles').delete().eq('profile_id', uid);
-        if (error) throw error;
-        tombstoneMap.delete(uid);
-      }
-
       const remote = remoteMap.get(uid);
       const remoteTime = remote ? Number(remote.data?.updatedAt || new Date(remote.updated_at).getTime() || 0) : 0;
       if (!remote || localTime >= remoteTime) {
@@ -193,7 +193,7 @@ export async function syncNow() {
     }
 
     for (const [uid, remote] of remoteMap) {
-      if (!localMap.has(uid)) merged.set(uid, await dataForDevice(remote.data));
+      if (!localMap.has(uid) && !tombstoneMap.has(uid)) merged.set(uid, await dataForDevice(remote.data));
     }
 
     for (const uid of deleted) {
@@ -206,16 +206,21 @@ export async function syncNow() {
       tombstoneMap.set(uid, { profile_id: uid });
       merged.delete(uid);
     }
-    for (const uid of tombstoneMap.keys()) merged.delete(uid);
+    for (const uid of tombstoneMap.keys()) {
+      merged.delete(uid);
+      const { error } = await supabase.from('tnm_profiles').delete().eq('profile_id', uid);
+      if (error) throw error;
+    }
 
-    saveDeletedIds([]);
     const outputMap = new Map([...merged.values()].map(record => [profileKey(record), record]));
     for (const latestRaw of localRecords()) {
       const latest = ensureUid(latestRaw);
       const uid = profileKey(latest);
+      if (tombstoneMap.has(uid)) continue;
       const synced = outputMap.get(uid);
       if (!synced || Number(latest.updatedAt || 0) > Number(synced.updatedAt || 0)) outputMap.set(uid, latest);
     }
+    saveDeletedIds([]);
     const output = [...outputMap.values()];
     if (window.TNMApplyCloudRecords) window.TNMApplyCloudRecords(output);
     else localStorage.setItem('tnm_records', JSON.stringify(output));
