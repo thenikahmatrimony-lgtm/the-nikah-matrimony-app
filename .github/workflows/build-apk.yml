@@ -356,9 +356,11 @@ jobs:
               if n!=1: raise SystemExit(f'{label}: expected one match, found {n}')
               s=s.replace(old,new,1)
           # All package types become renewal-eligible only when their validity / one-time share expires.
-          once("function isRenewalDue(r){return r.status!=='Rishta Fixed'&&['50','100','300'].includes(packageKey(r))&&isShareExpired(r)}",
-               "function isRenewalDue(r){return r.status!=='Rishta Fixed'&&isShareExpired(r)}",
-               "renewal eligibility")
+          # Define the expiry predicate against the restored app's actual helper names.
+          # The earlier patch step creates renewalEligible; include FREE and every paid package.
+          once("function isRenewalRecord(r){return renewalEligible(r)}",
+               "function isRenewalRecord(r){return renewalEligible(r)}function isRenewalDue(r){return r.status!=='Rishta Fixed'&&isShareExpired(r)}",
+               "renewal eligibility helper")
           # Exact corrected schedule: FREE and ₹50 one-time; ₹100 daily; ₹300/₹500 alternate days.
           old="function calcDates(preserveExisting=false){if(preserveExisting&&($('due').value||$('expiry').value))return;let pkg=$('pkg').value,j=$('join').value;if(!j)return;let d=new Date(j+'T12:00:00'),expiry='',due='';if(pkg==='100'){let e=new Date(d);e.setDate(e.getDate()+7);expiry=e.toISOString().slice(0,10);let n=new Date(d);n.setDate(n.getDate()+1);due=n.toISOString().slice(0,10)}else if(pkg==='100legacy'){let n=new Date(d);n.setDate(n.getDate()+3);due=n.toISOString().slice(0,10)}else if(pkg==='300'){let e=new Date(d);e.setMonth(e.getMonth()+3);expiry=e.toISOString().slice(0,10);let n=new Date(d);n.setDate(n.getDate()+2);due=n.toISOString().slice(0,10)}else if(pkg==='500'){let n=new Date(d);n.setDate(n.getDate()+2);due=n.toISOString().slice(0,10)}else{due=''}$('expiry').value=expiry;$('due').value=due}"
           new="function calcDates(preserveExisting=false){if(preserveExisting&&($('due').value||$('expiry').value))return;let pkg=$('pkg').value,j=$('join').value;if(!j)return;let d=new Date(j+'T12:00:00'),expiry='',due='';if(pkg==='100'){let e=new Date(d);e.setDate(e.getDate()+7);expiry=e.toISOString().slice(0,10);let n=new Date(d);n.setDate(n.getDate()+1);due=n.toISOString().slice(0,10)}else if(pkg==='100legacy'){let n=new Date(d);n.setDate(n.getDate()+3);due=n.toISOString().slice(0,10)}else if(pkg==='300'){let e=new Date(d);e.setMonth(e.getMonth()+3);expiry=e.toISOString().slice(0,10);let n=new Date(d);n.setDate(n.getDate()+2);due=n.toISOString().slice(0,10)}else if(pkg==='500'){let n=new Date(d);n.setDate(n.getDate()+2);due=n.toISOString().slice(0,10)}else{due=''}$('expiry').value=expiry;$('due').value=due}"
