@@ -9,3 +9,5 @@ Environment deployment branch updated; retry Pages deployment.
 Retry deployment after environment settings confirmation.
 
 Retry deployment after adding branch name pattern.
+
+Retry Pages deployment.
