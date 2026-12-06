@@ -5,3 +5,5 @@ Pages source: GitHub Actions.
 Deployment is triggered by updates to this folder or the deployment workflow.
 
 Environment deployment branch updated; retry Pages deployment.
+
+Retry deployment after environment settings confirmation.
