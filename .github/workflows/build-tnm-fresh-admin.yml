@@ -1,0 +1,35 @@
+name: Build TNM Fresh Admin APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [tnm-fresh-admin-app]
+    paths: ['fresh-admin/**', '.github/workflows/build-tnm-fresh-admin.yml']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fresh-admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: fresh-admin/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm install --package-lock-only
+      - run: npm ci
+      - run: npm run copy:web
+      - run: npx cap add android
+      - run: npx cap sync android
+      - run: cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TNM-Fresh-Admin-APK
+          path: fresh-admin/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
