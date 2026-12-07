@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a6"/><stop offset=".35" stop-color="#d6a43d"/><stop offset=".7" stop-color="#fff0bd"/><stop offset="1" stop-color="#9d6424"/></linearGradient><linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0d2"/><stop offset=".45" stop-color="#c77b68"/><stop offset="1" stop-color="#8f3e38"/></linearGradient></defs>
-<circle cx="256" cy="256" r="246" fill="#642b35"/><circle cx="256" cy="256" r="232" fill="none" stroke="url(#g)" stroke-width="7"/>
-<path d="M256 78 C206 20 123 66 150 132 C171 180 230 216 256 236 C282 216 341 180 362 132 C389 66 306 20 256 78Z" fill="#8d1f32" stroke="url(#g)" stroke-width="13"/>
-<ellipse cx="211" cy="305" rx="95" ry="139" transform="rotate(-36 211 305)" fill="none" stroke="url(#g)" stroke-width="28"/>
-<ellipse cx="301" cy="305" rx="95" ry="139" transform="rotate(36 301 305)" fill="none" stroke="url(#r)" stroke-width="28"/>
-<path d="M95 405 Q256 474 417 405 M125 430 Q256 487 387 430" fill="none" stroke="url(#g)" stroke-width="9" stroke-linecap="round"/>
-<path d="M256 18 L266 44 L292 54 L266 64 L256 90 L246 64 L220 54 L246 44Z M104 105 L111 123 L129 130 L111 137 L104 155 L97 137 L79 130 L97 123Z M408 105 L415 123 L433 130 L415 137 L408 155 L401 137 L383 130 L401 123Z" fill="url(#g)"/>
-</svg>

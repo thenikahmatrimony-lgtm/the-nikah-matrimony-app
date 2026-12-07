@@ -1,8 +1,0 @@
-{
-  "appId": "com.thenikahmatrimony.admin",
-  "appName": "THE NIKAH MATRIMONY",
-  "webDir": "www",
-  "server": {
-    "androidScheme": "https"
-  }
-}
