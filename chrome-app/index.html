@@ -55,6 +55,32 @@ const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
 const LOGIN_EMAIL='thenikahmatrimony@gmail.com';
 const APP_URL='https://thenikahmatrimony-lgtm.github.io/the-nikah-matrimony-app/';
 const db=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+document.getElementById('loginBtn')?.addEventListener('click',async(e)=>{
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const button=document.getElementById('loginBtn'),password=document.getElementById('password'),message=document.getElementById('loginMsg');
+  const value=password?.value||'';
+  if(!value){message.textContent='Password enter karein.';return;}
+  button.disabled=true;message.textContent='Signing in...';
+  try{
+    const {error}=await db.auth.signInWithPassword({email:LOGIN_EMAIL,password:value});
+    if(error)throw error;
+    password.value='';
+    await enter();
+  }catch(err){
+    const msg=err?.message||String(err);
+    message.textContent=msg.toLowerCase().includes('invalid login credentials')?'Wrong password. Password dobara check karein.':'Login failed: '+msg;
+  }finally{button.disabled=false;}
+},true);
+window.addEventListener('error',e=>{
+  const message=document.getElementById('loginMsg');
+  if(message&&!document.getElementById('app')?.classList.contains('hidden'))return;
+  if(message)message.textContent='App startup error: '+(e.message||'JavaScript load failed');
+});
+window.addEventListener('unhandledrejection',e=>{
+  const message=document.getElementById('loginMsg');
+  if(message)message.textContent='App startup error: '+(e.reason?.message||String(e.reason||'Unknown error'));
+});
 db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){$('login').classList.add('hidden');$('recovery').classList.remove('hidden');$('app').classList.add('hidden')}});
 let records=[],channel=null,activeMainTab='profiles',sharedContent={postingMessage:'',postingMessages:[],savedGuidance:[],savedAyat:[],deenDate:'',deenGuidance:'',ayahArabic:'',ayahMeaning:'',ayahReference:''},activeTab='all',activePackage='₹50 One time only',activeSavedCategory='',renewing=false,dueDateManual=false,loading=false;
 const $=id=>document.getElementById(id),today=()=>new Date().toISOString().slice(0,10);
