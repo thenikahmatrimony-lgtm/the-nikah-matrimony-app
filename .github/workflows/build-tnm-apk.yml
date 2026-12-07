@@ -1,0 +1,58 @@
+name: Build THE NIKAH MATRIMONY Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [tnm-chrome-shared-app]
+    paths:
+      - 'chrome-app/**'
+      - 'android-app/**'
+      - '.github/workflows/build-tnm-apk.yml'
+permissions:
+  contents: read
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: tnm-chrome-shared-app
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android SDK
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Capacitor tooling
+        working-directory: android-app
+        run: npm install
+      - name: Copy web app and generate TNM launcher art
+        working-directory: android-app
+        run: |
+          npm run copy
+          mkdir -p assets
+          node -e "const sharp=require('sharp'); sharp('../chrome-app/logo.svg').resize(1024,1024).png().toFile('assets/icon-only.png').then(()=>sharp({create:{width:2732,height:2732,channels:4,background:'#642b35'}}).composite([{input:'assets/icon-only.png',left:854,top:854}]).png().toFile('assets/splash.png'))"
+          npx @capacitor/assets generate --android
+      - name: Add Android platform
+        working-directory: android-app
+        run: npx cap add android
+      - name: Sync Android project
+        working-directory: android-app
+        run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: THE-NIKAH-MATRIMONY-APK
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
