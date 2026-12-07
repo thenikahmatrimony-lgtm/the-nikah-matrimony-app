@@ -42,16 +42,15 @@
 <div class="actions" id="packageTabs"><button data-package="Free" class="secondary">Free</button><button data-package="₹50 One time only" class="secondary">₹50 One Time</button><button data-package="₹100 Daily (1 week)" class="secondary">₹100 Daily</button><button data-package="₹300 Alternate days (3 months)" class="secondary">₹300 Alternate Days</button><button data-package="₹500 Alternate Days (until rishta fix)" class="secondary">₹500 Until Fixed</button><button data-package="Old Rishta Fix" class="secondary">Old Rishta Fix</button></div>
 <div id="savedCategoryTabs" class="category-tabs hidden"><button class="secondary" data-saved-category="">All Categories</button><button class="secondary" data-saved-category="male1">Male</button><button class="secondary" data-saved-category="female1">Female</button><button class="secondary" data-saved-category="male2">Male 2nd Marriage</button><button class="secondary" data-saved-category="female2">Female 2nd Marriage</button></div><div id="packageStats" class="package-stats hidden"></div><div id="list"></div></section></div><section id="viewBox" class="viewbox hidden"><div class="viewcard"><div class="topline"><h2 id="viewTitle">Profile View</h2><button id="closeView" class="secondary">Close</button></div><pre id="viewText"></pre></div></section></main>
 <script>
-if(location.hostname==='localhost'||location.hostname==='127.0.0.1'){document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"><\\/script>')}
+<script src="./supabase.js"></script>
 </script>
 <script type="module">
-let createClient;
-if(window.supabase&&typeof window.supabase.createClient==='function'){
-  createClient=window.supabase.createClient;
-}else{
-  try{({createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/+esm"))}
-  catch(firstLoadError){try{({createClient}=await import("https://esm.sh/@supabase/supabase-js@2.57.0"))}
-  catch(secondLoadError){const msg=document.getElementById('loginMsg');if(msg)msg.textContent='Supabase library load nahi hui: '+(secondLoadError.message||String(secondLoadError));document.documentElement.dataset.tnmReady='yes';throw secondLoadError}}
+const createClient=window.supabase?.createClient;
+if(typeof createClient!=='function'){
+  const msg=document.getElementById('loginMsg');
+  if(msg)msg.textContent='App startup error: Supabase client local file load nahi hui.';
+  document.documentElement.dataset.tnmReady='yes';
+  throw new Error('Local Supabase client missing');
 }
 const SUPABASE_URL='https://yexmnedkkkfdtatyolhz.supabase.co';
 const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlleG1uZWRra2tmZHRhdHlvbGh6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4OTIzMjAsImV4cCI6MjExMDQ2ODMyMH0.fWW874QWecu_8JTDoB5wSJzK76558YcRBrFxErbTKeI';
