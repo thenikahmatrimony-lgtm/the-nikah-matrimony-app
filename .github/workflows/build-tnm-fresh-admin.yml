@@ -26,6 +26,20 @@ jobs:
       - run: npm ci
       - run: npm run copy:web
       - run: npx cap add android
+      - run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          src = Image.open('tnm-logo.jpg').convert('RGBA')
+          base = Path('android/app/src/main/res')
+          for density, size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+              folder = base / f'mipmap-{density}'
+              folder.mkdir(parents=True, exist_ok=True)
+              icon = src.resize((size,size), Image.Resampling.LANCZOS)
+              icon.save(folder / 'ic_launcher.png')
+              icon.save(folder / 'ic_launcher_round.png')
+          PY
       - run: npx cap sync android
       - run: cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
