@@ -113,14 +113,14 @@ function matchBio(d){return String(d.biodata||d.bio||'')}
 function matchAge(b){const v=field(b,['age']);const m=String(v).match(/\b(\d{2})\b/);return m?Number(m[1]):null}
 function matchHeight(b){const v=field(b,['height']);const m=String(v).match(/(\d)\s*['’]\s*(\d{1,2})?/);return m?Number(m[1])*12+Number(m[2]||0):null}
 function matchReq(b){
- const lines=String(b||'').split(/\\r?\\n/);
- const labels=['partner requirement','partner requirements','partner preference','partner preferences','requirements','requirement','expectations','expectation','preferences','preference','seeking','looking for','looking','searching for','in search of','want','wanted','desired','criteria','spouse preference','life partner preference'];
- const cleanLine=v=>String(v||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[：]/g,':').replace(/[–—]/g,'-').replace(/[*_~`]/g,'').replace(/^[\\s【】［］\\[\\](){}#•👉💍🤵👰]+/g,'').replace(/^(?:\\d+|[a-z])\\s*[.)、:-]?\\s*/i,'').trim().toLowerCase();
+ const lines=String(b||'').replace(/\r/g,'').split(/\n/);
+ const labels=['partner requirements','partner requirement','partner preferences','partner preference',"partner's preference","partner's requirement",'life partner preference','spouse preference','expectations','expectation','requirements','requirement','preferences','preference','looking for a partner','looking for','searching for','in search of','seeking','criteria','desired partner','want','wanted','looking'];
+ const cleanLine=v=>String(v||'').normalize('NFKC').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[：]/g,':').replace(/[–—]/g,'-').replace(/[*_~\x60]/g,'').replace(/^[\s【】［］\[\](){}#•👉💍🤵👰🔹🔸]+/u,'').replace(/^(?:\d+|[a-z])\s*[.)、:-]?\s*/i,'').trim().toLowerCase();
  for(let i=0;i<lines.length;i++){
   const line=cleanLine(lines[i]);
   const label=labels.find(x=>line===x||line.startsWith(x+':')||line.startsWith(x+' -')||line.startsWith(x+'-')||line.startsWith(x+' '));
   if(!label)continue;
-  const value=line.slice(label.length).replace(/^\\s*[:=-]\\s*/,'').trim();
+  const value=line.slice(label.length).replace(/^\s*[:=-]\s*/,'').trim();
   if(value)return value;
   for(let j=i+1;j<lines.length;j++){
    const next=String(lines[j]||'').trim();if(!next)continue;
@@ -143,7 +143,7 @@ function reqEvaluation(req,targetBio){
  const status=field(targetBio,['marital status']).toLowerCase();
  if(/\b(unmarried|never married|single)\b/.test(q)&&status){if(/divorc|widow|widower|married|second marriage/.test(status)){result.conflict=true;result.notes.push('Marital status may not fit')}else if(/never married|unmarried|single/.test(status)){result.score+=1;result.notes.push('Marital status fits')}}
  if(/\b(divorced|widow|widower)\b/.test(q)&&status){if(/never married|unmarried|single/.test(status)){result.conflict=true;result.notes.push('Marital status may not fit')}else if(/divorc|widow|widower/.test(status)){result.score+=1;result.notes.push('Marital status fits')}}
- const stop=new Set(['with','from','have','must','should','good','well','looking','require','required','prefer','preferred','family','girl','boy','bride','groom','years','year','height','age','education','qualification','occupation','job','partner','marriage','marital','status','please','only','above','below','between','want','wants','should','and','the','for','who','his','her','their','our','any','not']);
+ const stop=new Set(['with','from','have','must','should','good','well','looking','require','required','prefer','preferred','family','girl','boy','bride','groom','years','year','height','age','education','qualification','occupation','job','partner','marriage','marital','status','please','only','above','below','between','want','wants','and','the','for','who','his','her','their','our','any','not']);
  const words=[...new Set(q.match(/[a-z]{4,}/g)||[])].filter(w=>!stop.has(w));
  const hits=words.filter(w=>target.includes(w));result.score+=Math.min(4,hits.length);if(hits.length)result.notes.push('Requirement keywords overlap');
  return result;
