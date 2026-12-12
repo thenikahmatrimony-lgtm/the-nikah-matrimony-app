@@ -98,8 +98,8 @@ function reqEvaluation(req,targetBio){
  const h=matchHeight(targetBio);
  if(hRange&&h!==null){const lo=Number(hRange[1])*12+Number(hRange[2]||0),hi=Number(hRange[3])*12+Number(hRange[4]||0);if(h<lo||h>hi){result.conflict=true;result.notes.push('Height outside requested range')}else{result.score+=2;result.notes.push('Height fits')}}
  const status=field(targetBio,['marital status']).toLowerCase();
- if(/\b(unmarried|never married|single)\b/.test(q)&&status&&/divorc|widow|widower|married|second marriage/.test(status)){result.conflict=true;result.notes.push('Marital status may not fit')}
- if(/\b(divorced|widow|widower)\b/.test(q)&&status&&/never married|unmarried|single/.test(status)){result.score+=1}
+ if(/\b(unmarried|never married|single)\b/.test(q)&&status){if(/divorc|widow|widower|married|second marriage/.test(status)){result.conflict=true;result.notes.push('Marital status may not fit')}else if(/never married|unmarried|single/.test(status)){result.score+=1;result.notes.push('Marital status fits')}}
+ if(/\b(divorced|widow|widower)\b/.test(q)&&status){if(/never married|unmarried|single/.test(status)){result.conflict=true;result.notes.push('Marital status may not fit')}else if(/divorc|widow|widower/.test(status)){result.score+=1;result.notes.push('Marital status fits')}}
  const stop=new Set(['with','from','have','must','should','good','well','looking','require','required','prefer','preferred','family','girl','boy','bride','groom','years','year','height','age','education','qualification','occupation','job','partner','marriage','marital','status','please','only','above','below','between','want','wants','should','and','the','for','who','his','her','their','our','any','not']);
  const words=[...new Set(q.match(/[a-z]{4,}/g)||[])].filter(w=>!stop.has(w));
  const hits=words.filter(w=>target.includes(w));result.score+=Math.min(4,hits.length);if(hits.length)result.notes.push('Requirement keywords overlap');
@@ -114,15 +114,20 @@ function runMatchFinder(){
  const source=rows.find(r=>r.profile_id===$('matchSource').value),box=$('matchResults');box.innerHTML='';
  if(!source){box.textContent='Pehle profile select karein.';return}
  const sd=dOf(source),sourceBio=matchBio(sd),sourceReq=matchReq(sourceBio),sourceFemale=female(sd);
+ if(!sourceReq.trim()){box.innerHTML='<div class="empty">Is profile ke biodata mein Partner Requirement nahi mili. Pehle requirement add karein; bina requirement ke Match Finder result nahi dikhayega.</div>';return}
  const candidates=rows.filter(r=>r.profile_id!==source.profile_id&&dOf(r).status!=='fixed'&&female(dOf(r))!==sourceFemale);
  const matches=[];
- for(const r of candidates){const d=dOf(r),bio=matchBio(d),req=matchReq(bio);if(!bio)continue;
-  const a=reqEvaluation(sourceReq,bio),b=reqEvaluation(req,sourceBio);if(a.conflict||b.conflict)continue;
+ for(const r of candidates){const d=dOf(r),bio=matchBio(d),req=matchReq(bio);if(!bio||!req.trim())continue;
+  const a=reqEvaluation(sourceReq,bio),b=reqEvaluation(req,sourceBio);
+  if(a.conflict||b.conflict)continue;
+  // A candidate is mutual only when BOTH profiles' stated requirements have
+  // at least one positive match signal. Empty/unknown criteria are not a match.
+  if(a.score<=0||b.score<=0)continue;
   matches.push({r,score:a.score+b.score,notes:[...a.notes,...b.notes]});
  }
  matches.sort((a,b)=>b.score-a.score);
- const intro=document.createElement('p');intro.className='muted';intro.textContent='Mutual opposite-gender suggestions: '+matches.length+' · Includes all packages and renewal profiles; excludes Rishta Fixed.';box.append(intro);
- if(!matches.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No potential matches found with the available biodata requirements.';box.append(empty);return}
+ const intro=document.createElement('p');intro.className='muted';intro.textContent='Verified mutual matches: '+matches.length+' · Both profiles must have requirements that match; includes all packages and renewals, excludes Rishta Fixed.';box.append(intro);
+ if(!matches.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No mutual matches found. Dono biodata ki requirements check hui; sirf positive mutual matches dikhaye jaate hain.';box.append(empty);return}
  matches.slice(0,50).forEach((m,i)=>{const wrap=document.createElement('div');wrap.className='item';const h=document.createElement('b');const d=dOf(m.r);h.textContent=(i+1)+'. '+(d.name||nameFrom(matchBio(d))||'Profile')+' · '+m.r.profile_id;const p=document.createElement('p');p.className='muted';p.textContent=packageName(d.package)+' · '+(second(d)?'Second Marriage':'First Marriage')+' · Mutual criteria relevance: '+m.score;const n=document.createElement('p');n.className='muted';n.textContent=m.notes.length?[...new Set(m.notes)].join(' · '):'No clear conflict detected; please review both complete biodatas.';wrap.append(h,p,n,card(m.r));box.append(wrap)});
 }
 
