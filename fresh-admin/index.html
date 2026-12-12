@@ -86,7 +86,13 @@ function searchGlobal(){
 function matchBio(d){return String(d.biodata||d.bio||'')}
 function matchAge(b){const v=field(b,['age']);const m=String(v).match(/\b(\d{2})\b/);return m?Number(m[1]):null}
 function matchHeight(b){const v=field(b,['height']);const m=String(v).match(/(\d)\s*['’]\s*(\d{1,2})?/);return m?Number(m[1])*12+Number(m[2]||0):null}
-function matchReq(b){return field(b,['partner requirement','partner preference','requirements','requirement','expectations','seeking','looking for','looking'])}
+function matchReq(b){
+ const text=String(b||'');
+ const direct=field(text,['partner requirement','partner requirements','partner preference','partner preferences','requirements','requirement','expectations','expectation','preferences','preference','seeking','looking for','looking','searching for','in search of','want','wanted','desired','criteria','spouse preference','life partner preference']);
+ if(direct)return direct;
+ const re=/(?:^|\\n)\\s*(?:(?:【?\\d+】?|\\d+[.)])\\s*)?(?:[*_~`]*)(?:[a-z ]{0,35}(?:requirement|preference|expectation|criteria|seeking|looking\\s+for|searching\\s+for|in\\s+search\\s+of|wanted|desired|want)[a-z ]{0,20})(?:[*_~`]*)\\s*[:\\-]\\s*([^\\n]+)/i;
+ return (text.match(re)||[])[1]||'';
+}
 function reqEvaluation(req,targetBio){
  const result={conflict:false,score:0,notes:[]};if(!String(req||'').trim())return result;
  const q=String(req).toLowerCase(),target=String(targetBio||'').toLowerCase();
