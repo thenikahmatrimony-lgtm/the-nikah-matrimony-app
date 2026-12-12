@@ -86,7 +86,7 @@ function searchGlobal(){
 function matchBio(d){return String(d.biodata||d.bio||'')}
 function matchAge(b){const v=field(b,['age']);const m=String(v).match(/\b(\d{2})\b/);return m?Number(m[1]):null}
 function matchHeight(b){const v=field(b,['height']);const m=String(v).match(/(\d)\s*['’]\s*(\d{1,2})?/);return m?Number(m[1])*12+Number(m[2]||0):null}
-function matchReq(b){return field(b,['partner requirement','partner preference','requirements','requirement','expectations'])}
+function matchReq(b){return field(b,['partner requirement','partner preference','requirements','requirement','expectations','seeking','looking for','looking'])}
 function reqEvaluation(req,targetBio){
  const result={conflict:false,score:0,notes:[]};if(!String(req||'').trim())return result;
  const q=String(req).toLowerCase(),target=String(targetBio||'').toLowerCase();
