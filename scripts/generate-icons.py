@@ -22,4 +22,4 @@ for folder in [res/'mipmap-anydpi-v26']:
         for name in ['ic_launcher.xml','ic_launcher_round.xml']:
             f=folder/name
             if f.exists(): f.unlink()
-print('Generated The Nikah Matrimony branded launcher icons.')
+print('Generated MATCH branded launcher icons.')
