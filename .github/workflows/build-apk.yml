@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - fix-delete-and-app-features
 
 jobs:
   build:
